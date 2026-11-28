@@ -9,6 +9,6 @@
   "speed": 1.2,
   "scale": 1.0,
   "says": [
-    "Hi, Mr. Mole! I'm Creeper!"
+    "Hi, {player}! I'm Creeper!"
   ]
 }

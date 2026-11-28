@@ -10,7 +10,7 @@
     "spots": [[12, -10], [15, -5], [9, -14]],
     "reward": 5,
     "intro": [
-      "Oh, Mr. Mole! Thank goodness you're here.",
+      "Oh, {player}! Thank goodness you're here.",
       "I was carrying acorns home and they rolled away into the woods!",
       "Could you find 3 acorns for me? They're over by the trees."
     ],

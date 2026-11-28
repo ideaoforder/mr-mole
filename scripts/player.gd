@@ -19,8 +19,7 @@ var _pivot := Node3D.new()
 
 
 func setup(mole: BedrockModel) -> void:
-	model = mole
-	add_child(model)
+	set_model(mole)
 	collision_layer = 2
 	collision_mask = 1 | 4
 
@@ -91,6 +90,16 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	_pivot.global_position = global_position + Vector3(0, 0.6, 0)
 	_pivot.rotation = Vector3(_camera_pitch, _camera_yaw, 0)
+
+
+## Swap in a different character model, keeping which way it faces.
+func set_model(new_model: BedrockModel) -> void:
+	var facing := model.rotation.y if model else 0.0
+	if model:
+		model.queue_free()
+	model = new_model
+	model.rotation.y = facing
+	add_child(model)
 
 
 ## Turn the mole to face a point (used when talking to someone).

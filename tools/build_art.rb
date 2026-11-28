@@ -198,7 +198,7 @@ end
 
 # --- Mr. Mole ---------------------------------------------------------------
 
-model "mr_mole", "models/mr_mole", "n" => "#3a2626" do
+model "mr_mole", "characters/mr_mole", "n" => "#3a2626" do
   fur = "#5b4a42"
   pink = "#f2a7b0"
   bone "body", [0, 6, 0] do

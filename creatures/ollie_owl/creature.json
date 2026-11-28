@@ -10,7 +10,7 @@
     "to": "freddie_frog",
     "reward": 4,
     "intro": [
-      "Hoo! Mr. Mole, I'm the meadow mail carrier.",
+      "Hoo! {player}, I'm the meadow mail carrier.",
       "My wing is tired today. Could you take this letter to Freddie Frog?",
       "He lives on the lily pad in the pond."
     ],

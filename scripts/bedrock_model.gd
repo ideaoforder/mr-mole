@@ -30,6 +30,8 @@ var _swing: Array[Dictionary] = []
 var _wag: Array[Dictionary] = []
 var _spin: Array[Node3D] = []
 var _hat: Node3D
+var _hat_bone: Node3D  ## where hats attach: the head, or failing that the top-front cube's bone
+var _cube_boxes: Array[Dictionary] = []  ## {node, box} per cube, bone-local
 var _t := randf() * TAU
 
 
@@ -93,12 +95,15 @@ func build(geo_path: String, texture_path: String, geometry_id := "") -> bool:
 		var box := AABB()
 		var first := true
 		for c: Dictionary in cubes:
-			for v: Vector3 in _add_cube(st, c, pivot, bool(b.get("mirror", false)), tex_size):
-				if first:
-					box = AABB(v, Vector3.ZERO)
-					first = false
-				else:
-					box = box.expand(v)
+			var points := _add_cube(st, c, pivot, bool(b.get("mirror", false)), tex_size)
+			if points.is_empty():
+				continue
+			var cube_box := AABB(points[0], Vector3.ZERO)
+			for v: Vector3 in points:
+				cube_box = cube_box.expand(v)
+			_cube_boxes.append({"node": node, "box": cube_box})
+			box = cube_box if first else box.merge(cube_box)
+			first = false
 		var mesh_instance := MeshInstance3D.new()
 		mesh_instance.mesh = st.commit()
 		mesh_instance.material_override = material
@@ -130,11 +135,33 @@ func build(geo_path: String, texture_path: String, geometry_id := "") -> bool:
 	head = bones.get("head")
 	if head and head.has_meta("box"):
 		var hb: AABB = head.get_meta("box")
+		_hat_bone = head
 		hat_anchor = Vector3(hb.get_center().x, hb.end.y + 0.002, hb.get_center().z)
 		head_width = hb.size.x
-	elif measured:
-		hat_anchor = Vector3(aabb.get_center().x, aabb.end.y + 0.002, aabb.get_center().z)
+	else:
+		_pick_hat_spot()
 	return true
+
+
+## No head bone with blocks in it (some apps put everything in "body"), so
+## hats go on the highest cube, preferring the one furthest forward.
+func _pick_hat_spot() -> void:
+	var best := {}
+	var best_top := -INF
+	var best_front := INF
+	for entry in _cube_boxes:
+		var b: AABB = _to_rig(entry["node"]) * (entry["box"] as AABB)
+		var front := b.get_center().z
+		if b.end.y > best_top + 0.01 or (absf(b.end.y - best_top) <= 0.01 and front < best_front):
+			best = entry
+			best_top = b.end.y
+			best_front = front
+	if best.is_empty():
+		return
+	var box: AABB = best["box"]
+	_hat_bone = best["node"]
+	hat_anchor = Vector3(box.get_center().x, box.end.y + 0.002, box.get_center().z)
+	head_width = minf(box.size.x, box.size.z)
 
 
 ## Call every frame. `moving` is 0 (standing) .. 1 (full speed).
@@ -152,7 +179,13 @@ func animate(delta: float, moving: float) -> void:
 		node.rotate_y(delta * 12.0)
 	if _hat is BedrockModel:
 		(_hat as BedrockModel).animate(delta, 0.0)
-	rig.position.y = absf(sin(_t)) * 0.03 * moving + sin(_t * 0.5) * 0.005
+	if _swing.is_empty():
+		# No legs: scrunch and stretch like an inchworm.
+		var s := absf(sin(_t * 0.6)) * moving
+		rig.scale = Vector3(1.0, 1.0 + 0.15 * s, 1.0 - 0.12 * s)
+		rig.position.y = sin(_t * 0.5) * 0.005
+	else:
+		rig.position.y = absf(sin(_t)) * 0.03 * moving + sin(_t * 0.5) * 0.005
 
 
 ## Put a hat model on the head (or remove it with null). Hats are built for
@@ -166,7 +199,7 @@ func wear(hat_model: Node3D) -> void:
 	_hat = hat_model
 	_hat.scale = Vector3.ONE * (head_width / 0.5)
 	_hat.position = hat_anchor
-	(head if head else rig).add_child(_hat)
+	(_hat_bone if _hat_bone else rig).add_child(_hat)
 
 
 func _classify(node: Node3D, key: String) -> void:

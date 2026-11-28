@@ -6,10 +6,13 @@ signal coins_changed(total: int)
 
 const SAVE_PATH := "user://save.json"
 const STARTER_HAT := "miner_helmet"
+const STARTER_CHARACTER := "mr_mole"
 
 var coins := 0
 var owned_hats: Array = [STARTER_HAT]
 var equipped_hat := STARTER_HAT
+## which folder in characters/ you play as
+var character := STARTER_CHARACTER
 ## creature id -> "active" or "done" (missing means not started)
 var quests := {}
 ## creature id -> how many quest items collected so far
@@ -72,9 +75,14 @@ func equip_hat(id: String) -> void:
 	save_game()
 
 
+func set_character(id: String) -> void:
+	character = id
+	save_game()
+
+
 func save_game() -> void:
 	var data := {
-		"coins": coins, "owned_hats": owned_hats, "equipped_hat": equipped_hat,
+		"coins": coins, "owned_hats": owned_hats, "equipped_hat": equipped_hat, "character": character,
 		"quests": quests, "progress": progress, "picked": picked,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -91,6 +99,7 @@ func load_game() -> void:
 	coins = int(data.get("coins", 0))
 	owned_hats = data.get("owned_hats", [STARTER_HAT])
 	equipped_hat = str(data.get("equipped_hat", STARTER_HAT))
+	character = str(data.get("character", STARTER_CHARACTER))
 	quests = data.get("quests", {})
 	progress = data.get("progress", {})
 	picked = data.get("picked", {})
@@ -102,6 +111,7 @@ func reset() -> void:
 	coins = 0
 	owned_hats = [STARTER_HAT]
 	equipped_hat = STARTER_HAT
+	character = STARTER_CHARACTER
 	quests = {}
 	progress = {}
 	picked = {}

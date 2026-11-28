@@ -9,13 +9,14 @@ extends Node3D
 
 const TALK_RANGE := 2.0
 const DIG_RANGE := 1.5
-const MENU_CHOICES := ["Keep playing", "Start over"]
+const MENU_CHOICES := ["Keep playing", "Switch character", "Start over"]
 const CONFIRM_CHOICES := ["No, keep my stuff", "Yes, start over"]
 
 var player: Player
 var hud: Hud
 var creatures := {}  ## id -> Creature
 var hats: Array[Dictionary] = []  ## sorted by price; index 0 is "no hat"
+var characters: Array[Dictionary] = []  ## {id, name} for each folder in characters/
 var world := {}
 var molehills: Array[Dictionary] = []  ## {name, position}; dig into one, pop out of another
 
@@ -29,7 +30,7 @@ var _busy := false  ## mid-animation: ignore input
 var _tunnel_open := false
 var _tunnel_from := 0
 var _tunnel_index := 0
-var _menu := ""  ## "", "menu" or "confirm"
+var _menu := ""  ## "", "menu", "character" or "confirm"
 var _menu_index := 0
 var _materials := {}
 
@@ -39,10 +40,11 @@ func _ready() -> void:
 	_build_sky()
 	_build_world()
 	_load_hats()
+	_load_characters()
 
 	player = Player.new()
-	player.name = "MrMole"
-	player.setup(BedrockModel.from_folder("res://models/mr_mole"))
+	player.name = "Player"
+	player.setup(_character_model(GameState.character))
 	player.position = _ground(world.get("player_start", [0, 0]))
 	add_child(player)
 	_wear(GameState.equipped_hat)
@@ -207,7 +209,16 @@ func _say(c: Creature, lines: Variant, after := Callable()) -> void:
 
 
 func _show_current_line() -> void:
-	hud.show_line(str(_speaker.info.get("name", _speaker.id)), str(_lines[0]))
+	var line := str(_lines[0]).replace("{player}", player_name())
+	hud.show_line(str(_speaker.info.get("name", _speaker.id)), line)
+
+
+## The name of whoever you're playing as; write {player} in dialogue to use it.
+func player_name() -> String:
+	for c in characters:
+		if c["id"] == GameState.character:
+			return str(c["name"])
+	return "Mr. Mole"
 
 
 func _next_line() -> void:
@@ -349,7 +360,7 @@ func _tunnel_input() -> void:
 
 
 func _show_tunnel_choice() -> void:
-	hud.show_picker("Where should Mr. Mole dig to?", str(molehills[_tunnel_index].name), "",
+	hud.show_picker("Where should %s dig to?" % player_name(), str(molehills[_tunnel_index].name), "",
 		"Left/Right: choose   A: dig there   B: stay here")
 
 
@@ -408,27 +419,47 @@ func _open_menu() -> void:
 
 
 func _menu_input() -> void:
-	var choices: Array = MENU_CHOICES if _menu == "menu" else CONFIRM_CHOICES
-	if Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
-		_menu_index = posmod(_menu_index + 1, choices.size())
+	var count: int = {"menu": MENU_CHOICES.size(), "confirm": CONFIRM_CHOICES.size(), "character": characters.size()}[_menu]
+	var step := 0
+	if Input.is_action_just_pressed("move_left"):
+		step = -1
+	elif Input.is_action_just_pressed("move_right"):
+		step = 1
+	if step != 0:
+		_menu_index = posmod(_menu_index + step, count)
+		if _menu == "character":
+			player.set_model(_character_model(characters[_menu_index]["id"]))  # try them out
 		_show_menu()
 	elif Input.is_action_just_pressed("back") or Input.is_action_just_pressed("menu"):
+		if _menu == "character":
+			player.set_model(_character_model(GameState.character))
 		_close_menu()
 	elif Input.is_action_just_pressed("action"):
-		if _menu == "menu" and _menu_index == 1:
-			_menu = "confirm"
-			_menu_index = 0  # default to "no", so a stray button press is safe
-			_show_menu()
-		elif _menu == "confirm" and _menu_index == 1:
-			GameState.reset()
-		else:
-			_close_menu()
+		match [_menu, _menu_index]:
+			["menu", 1]:
+				_menu = "character"
+				_menu_index = maxi(0, characters.find_custom(func(c: Dictionary) -> bool: return c["id"] == GameState.character))
+				_show_menu()
+			["menu", 2]:
+				_menu = "confirm"
+				_menu_index = 0  # default to "no", so a stray button press is safe
+				_show_menu()
+			["confirm", 1]:
+				GameState.reset()
+			_:
+				if _menu == "character":
+					GameState.set_character(characters[_menu_index]["id"])
+					hud.toast("You're playing as %s!" % player_name())
+				_close_menu()
 
 
 func _show_menu() -> void:
 	if _menu == "menu":
 		hud.show_picker("Menu", MENU_CHOICES[_menu_index], "",
 			"Left/Right: choose   A: pick   B: back")
+	elif _menu == "character":
+		hud.show_picker("Who do you want to be?", str(characters[_menu_index]["name"]), "",
+			"Left/Right: choose   A: play as them   B: back")
 	else:
 		hud.show_picker("Start over?", CONFIRM_CHOICES[_menu_index],
 			"This erases your coins, hats and quests.", "Left/Right: choose   A: pick   B: back")
@@ -438,6 +469,25 @@ func _close_menu() -> void:
 	_menu = ""
 	hud.hide_picker()
 	player.frozen = false
+
+# --- Characters -------------------------------------------------------------
+
+func _load_characters() -> void:
+	for id in DirAccess.get_directories_at("res://characters"):
+		var info := _read_json("res://characters/%s/character.json" % id)
+		characters.append({"id": id, "name": info.get("name", id.capitalize())})
+	characters.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["id"] < b["id"])
+	if not characters.any(func(c: Dictionary) -> bool: return c["id"] == GameState.character):
+		GameState.character = GameState.STARTER_CHARACTER
+
+
+## Builds a character's model, wearing whatever hat you have on.
+func _character_model(id: String) -> BedrockModel:
+	var m := BedrockModel.from_folder("res://characters/" + id)
+	var hat := GameState.equipped_hat
+	if hat != "" and DirAccess.dir_exists_absolute("res://hats/" + hat):
+		m.wear(BedrockModel.from_folder("res://hats/" + hat))
+	return m
 
 # --- Loading creatures ------------------------------------------------------
 

@@ -21,7 +21,7 @@ item is a Minecraft Bedrock-style model, so you can make your own in
 | Turn camera | Q / E, or drag with the mouse | Right stick / shoulder buttons |
 | Talk, dig into a molehill, or jump | Space / Enter | A |
 | Leave the shop / stay put | Esc | B |
-| Menu (start over) | Tab / P | Start (+) |
+| Menu (switch character, start over) | Tab / P | Start (+) |
 
 On an iPad without a controller, touch the screen and on-screen controls appear: a thumbstick
 wherever your left thumb lands, A and B buttons on the right, a menu button in the top right, and
@@ -42,7 +42,7 @@ Everything in the world comes from folders, so you can add things without touchi
 creatures/<id>/   creature.json + model.geo.json + texture.png   anyone who lives here
 hats/<id>/        hat.json + model.geo.json + texture.png        hats for sale at Hatty's
 items/<id>/       model.geo.json + texture.png                   things quests ask you to find
-models/mr_mole/   Mr. Mole himself
+characters/<id>/  character.json + model.geo.json + texture.png  who you can play as
 data/world.json   trees, coins, the pond, the shop stall
 ```
 
@@ -81,6 +81,16 @@ Every custom mob in the add-on comes in. One catch: a mob that reuses one of Min
 bodies (say, a zombie with a new skin) doesn't have its model inside the add-on, so the script will tell
 you to rebuild that one in Blockbench.
 
+### Or make it someone you can play as
+
+```sh
+bin/import_creature ~/Downloads/worm.mcaddon --name "Mr Worm" --character
+```
+
+That puts it in `characters/` instead. Pick who to play as from the menu (**Switch character**). Hats go on
+the `head` bone. If the model has no head, they go on its highest block, toward the front.
+Characters without legs scrunch along like an inchworm.
+
 ### Then make it yours: `creatures/<id>/creature.json`
 
 ```json
@@ -102,7 +112,7 @@ you to rebuild that one in Blockbench.
 | `facing` | Which way it faces when standing still, in degrees. `0` is north and `180` is south. |
 | `scale` | `2.0` is twice as big. |
 | `height` | Lifts it off the ground (the owl uses this to stand on its stump). |
-| `says` | What it says when you talk to it, one line per bubble. |
+| `says` | What it says when you talk to it, one line per bubble. Write `{player}` for the name of whoever you're playing as. |
 | `shop` | `true` opens the hat shop after talking. |
 | `quest` | Give it a job for Mr. Mole! See below. |
 

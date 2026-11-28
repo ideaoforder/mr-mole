@@ -8,9 +8,11 @@
 #   bin/import_creature ~/Downloads/unzipped_pack/       # an already-unzipped pack
 #   bin/import_creature ~/Desktop/blob.geo.json          # a Blockbench "Bedrock Entity" export
 #   bin/import_creature ~/Desktop/blob.geo.json --name "Bob the Blob"
+#   bin/import_creature worm.mcaddon --name "Mr Worm" --character   # someone you can play as
 #
 # Each creature becomes creatures/<id>/ with model.geo.json + texture.png, plus
 # a creature.json you can edit (name, what it says, where it lives, quests...).
+# With --character it goes in characters/<id>/ instead, as someone you can play.
 # An existing creature.json is never overwritten, so re-importing after changing
 # the model in Minecraft/Blockbench keeps your edits.
 
@@ -21,12 +23,14 @@ require "optparse"
 
 ROOT = File.expand_path("..", __dir__)
 CREATURES = File.join(ROOT, "creatures")
+CHARACTERS = File.join(ROOT, "characters")
 
 options = {}
 OptionParser.new do |o|
   o.banner = "Usage: bin/import_creature PATH [--name NAME] [--id ID]"
   o.on("--name NAME", "Display name (default: from the model's identifier)") { |v| options[:name] = v }
   o.on("--id ID", "Folder name under creatures/ (default: from the name)") { |v| options[:id] = v }
+  o.on("--character", "Import as a playable character (characters/) instead of a creature") { options[:character] = true }
   o.on("--dry-run", "Show what would be imported") { options[:dry_run] = true }
 end.parse!
 
@@ -218,7 +222,7 @@ abort("--name/--id only work when importing a single creature (found #{imports.s
 imports.each do |imp|
   display = options[:name] || titleize(imp[:name])
   id = options[:id] || slug(options[:name] || imp[:name])
-  dir = File.join(CREATURES, id)
+  dir = File.join(options[:character] ? CHARACTERS : CREATURES, id)
   geo = imp[:geo]
   rel = dir.delete_prefix("#{ROOT}/")
 
@@ -246,9 +250,11 @@ imports.each do |imp|
   File.write(File.join(dir, "model.geo.json"), JSON.pretty_generate(model) + "\n")
   FileUtils.cp(imp[:texture], File.join(dir, "texture.png")) if imp[:texture]&.end_with?(".png")
 
-  info_path = File.join(dir, "creature.json")
+  info_path = File.join(dir, options[:character] ? "character.json" : "creature.json")
   if File.exist?(info_path)
-    puts "  kept your existing creature.json"
+    puts "  kept your existing #{File.basename(info_path)}"
+  elsif options[:character]
+    File.write(info_path, JSON.pretty_generate({ "name" => display }) + "\n")
   else
     info = {
       "name" => display,
@@ -256,7 +262,7 @@ imports.each do |imp|
       "wander_radius" => 5,
       "speed" => 1.2,
       "scale" => 1.0,
-      "says" => ["Hi, Mr. Mole! I'm #{display}!"],
+      "says" => ["Hi, {player}! I'm #{display}!"],
     }
     File.write(info_path, JSON.pretty_generate(info) + "\n")
   end

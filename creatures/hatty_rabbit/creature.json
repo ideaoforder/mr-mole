@@ -1,0 +1,7 @@
+{
+  "name": "Hatty Rabbit",
+  "spawn": [-6, -1.6],
+  "facing": 180,
+  "shop": true,
+  "says": ["Welcome to Hatty's Hats! Every mole deserves a good hat."]
+}

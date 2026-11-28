@@ -1,0 +1,6 @@
+# Godot's import cache - rebuilt automatically when you open the project
+.godot/
+# Web builds (GitHub Actions makes these)
+build/
+*.tmp
+.DS_Store

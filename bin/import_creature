@@ -1,0 +1,231 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Bring a creature into Mr. Mole's world from Minecraft or Blockbench.
+#
+#   bin/import_creature ~/Downloads/dragons.mcaddon      # a Minecraft add-on
+#   bin/import_creature ~/Downloads/my_pack.mcpack       # or just its resource pack
+#   bin/import_creature ~/Downloads/unzipped_pack/       # an already-unzipped pack
+#   bin/import_creature ~/Desktop/blob.geo.json          # a Blockbench "Bedrock Entity" export
+#   bin/import_creature ~/Desktop/blob.geo.json --name "Bob the Blob"
+#
+# Each creature becomes creatures/<id>/ with model.geo.json + texture.png, plus
+# a creature.json you can edit (name, what it says, where it lives, quests...).
+# An existing creature.json is never overwritten, so re-importing after changing
+# the model in Minecraft/Blockbench keeps your edits.
+
+require "json"
+require "fileutils"
+require "tmpdir"
+require "optparse"
+
+ROOT = File.expand_path("..", __dir__)
+CREATURES = File.join(ROOT, "creatures")
+
+options = {}
+OptionParser.new do |o|
+  o.banner = "Usage: bin/import_creature PATH [--name NAME] [--id ID]"
+  o.on("--name NAME", "Display name (default: from the model's identifier)") { |v| options[:name] = v }
+  o.on("--id ID", "Folder name under creatures/ (default: from the name)") { |v| options[:id] = v }
+  o.on("--dry-run", "Show what would be imported") { options[:dry_run] = true }
+end.parse!
+
+source = ARGV.shift or abort("Usage: bin/import_creature PATH  (see the top of this file)")
+abort("Can't find #{source}") unless File.exist?(source)
+
+# Minecraft's JSON allows // and /* */ comments; plain JSON parsers don't.
+def strip_comments(text)
+  out = +""
+  i = 0
+  in_string = false
+  while i < text.length
+    ch = text[i]
+    if in_string
+      out << ch
+      if ch == "\\"
+        out << text[i + 1].to_s
+        i += 1
+      elsif ch == '"'
+        in_string = false
+      end
+    elsif ch == '"'
+      in_string = true
+      out << ch
+    elsif text[i, 2] == "//"
+      i += 1 until i >= text.length || text[i] == "\n"
+      next
+    elsif text[i, 2] == "/*"
+      close = text.index("*/", i + 2) || text.length
+      i = close + 2
+      next
+    else
+      out << ch
+    end
+    i += 1
+  end
+  out
+end
+
+def read_json(path)
+  JSON.parse(strip_comments(File.read(path, encoding: "bom|utf-8")))
+rescue JSON::ParserError, ArgumentError
+  nil
+end
+
+def unzip_all(dir)
+  loop do
+    archives = Dir.glob(File.join(dir, "**", "*.{mcaddon,mcpack,zip}"), File::FNM_CASEFOLD)
+    break if archives.empty?
+
+    archives.each do |a|
+      dest = a.sub(/\.\w+\z/, "")
+      FileUtils.mkdir_p(dest)
+      system("unzip", "-q", "-o", a, "-d", dest) or abort("Couldn't unzip #{a}")
+      File.delete(a)
+    end
+  end
+end
+
+# Every geometry in a file, normalised to { id:, width:, height:, bones: }.
+def geometries_in(data)
+  return [] unless data.is_a?(Hash)
+
+  found = Array(data["minecraft:geometry"]).map do |g|
+    d = g["description"] || {}
+    { id: d["identifier"], width: d["texture_width"], height: d["texture_height"], bones: g["bones"] || [] }
+  end
+  data.each do |key, g|
+    next unless key.start_with?("geometry.") && g.is_a?(Hash)
+
+    found << { id: key.split(":").first, width: g["texturewidth"], height: g["textureheight"], bones: g["bones"] || [] }
+  end
+  found
+end
+
+def slug(text)
+  text.to_s.sub(/\Ageometry\./, "").split(":").last.downcase.gsub(/[^a-z0-9]+/, "_").gsub(/\A_|_\z/, "")
+end
+
+def titleize(text)
+  slug(text).split("_").map(&:capitalize).join(" ")
+end
+
+work = Dir.mktmpdir("mr-mole-import")
+at_exit { FileUtils.rm_rf(work) }
+
+if File.directory?(source)
+  FileUtils.cp_r(File.join(source, "."), work)
+elsif source =~ /\.(mcaddon|mcpack|zip)\z/i
+  FileUtils.cp(source, File.join(work, File.basename(source)))
+else
+  FileUtils.cp(Dir.glob(File.join(File.dirname(source), "*.png")), work)
+  FileUtils.cp(source, work)
+end
+unzip_all(work)
+
+geometries = {}
+entities = []
+Dir.glob(File.join(work, "**", "*.json")).each do |path|
+  data = read_json(path)
+  next unless data
+
+  geometries_in(data).each { |g| geometries[g[:id]] = g if g[:id] }
+  entity = data["minecraft:client_entity"]
+  entities << [path, entity["description"]] if entity.is_a?(Hash) && entity["description"]
+end
+
+# Resource packs say textures like "textures/entity/dragon"; find the file.
+def find_texture(work, entity_path, ref)
+  return nil unless ref
+
+  pack_root = File.dirname(entity_path)
+  pack_root = File.dirname(pack_root) until pack_root == work || File.basename(pack_root) =~ /\Aentity\z/i
+  pack_root = File.dirname(pack_root) unless pack_root == work
+  [pack_root, work].each do |root|
+    %w[.png .tga].each do |ext|
+      hit = Dir.glob(File.join(root, "**", "#{ref}#{ext}"), File::FNM_CASEFOLD).first
+      return hit if hit
+    end
+  end
+  nil
+end
+
+imports = []
+warnings = []
+
+entities.each do |path, desc|
+  geo_ref = (desc["geometry"] || {}).then { |g| g["default"] || g.values.first }
+  tex_ref = (desc["textures"] || {}).then { |t| t["default"] || t.values.first }
+  name = desc["identifier"] || geo_ref
+  geo = geometries[geo_ref]
+  if geo.nil?
+    warnings << "#{name}: uses Minecraft's built-in model #{geo_ref.inspect}, which isn't inside the add-on. " \
+                "Rebuild it in Blockbench (File > New > Bedrock Entity) and import that instead."
+    next
+  end
+  texture = find_texture(work, path, tex_ref)
+  imports << { name: name, geo: geo, texture: texture }
+end
+
+# No entity files (e.g. a Blockbench export): pair each model with a texture.
+if imports.empty? && entities.empty?
+  pngs = Dir.glob(File.join(work, "**", "*.png"))
+  geometries.each_value do |geo|
+    base = slug(geo[:id])
+    texture = pngs.find { |p| slug(File.basename(p, ".png")) == base } ||
+              pngs.find { |p| base.include?(slug(File.basename(p, ".png"))) } ||
+              (pngs.size == 1 ? pngs.first : nil)
+    imports << { name: geo[:id], geo: geo, texture: texture }
+  end
+end
+
+abort((warnings + ["Didn't find any creatures to import."]).join("\n")) if imports.empty?
+abort("--name/--id only work when importing a single creature (found #{imports.size})") if imports.size > 1 && (options[:name] || options[:id])
+
+imports.each do |imp|
+  display = options[:name] || titleize(imp[:name])
+  id = options[:id] || slug(options[:name] || imp[:name])
+  dir = File.join(CREATURES, id)
+  geo = imp[:geo]
+  rel = dir.delete_prefix("#{ROOT}/")
+
+  if imp[:texture].nil?
+    warnings << "#{display}: no texture found; it will show up bright pink until you add #{rel}/texture.png"
+  elsif imp[:texture].end_with?(".tga")
+    warnings << "#{display}: texture is a .tga file - open it in Blockbench and save as PNG at #{rel}/texture.png"
+  end
+
+  puts "#{options[:dry_run] ? 'Would import' : 'Importing'} #{display} -> #{rel}/"
+  next if options[:dry_run]
+
+  FileUtils.mkdir_p(dir)
+  model = {
+    "format_version" => "1.12.0",
+    "minecraft:geometry" => [{
+      "description" => {
+        "identifier" => geo[:id], "texture_width" => geo[:width] || 64, "texture_height" => geo[:height] || 64,
+      },
+      "bones" => geo[:bones],
+    }],
+  }
+  File.write(File.join(dir, "model.geo.json"), JSON.pretty_generate(model) + "\n")
+  FileUtils.cp(imp[:texture], File.join(dir, "texture.png")) if imp[:texture]&.end_with?(".png")
+
+  info_path = File.join(dir, "creature.json")
+  if File.exist?(info_path)
+    puts "  kept your existing creature.json"
+  else
+    info = {
+      "name" => display,
+      "behavior" => "wander",
+      "wander_radius" => 5,
+      "speed" => 1.2,
+      "scale" => 1.0,
+      "says" => ["Hi, Mr. Mole! I'm #{display}!"],
+    }
+    File.write(info_path, JSON.pretty_generate(info) + "\n")
+  end
+end
+
+warn("\nHeads up:\n- " + warnings.join("\n- ")) unless warnings.empty?
+puts "\nDone! Open the project in Godot (or push to GitHub) to see them in the world." unless options[:dry_run]

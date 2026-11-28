@@ -1,0 +1,24 @@
+{
+  "name": "Ollie Owl",
+  "spawn": [-12, 8],
+  "height": 0.6,
+  "facing": -56,
+  "says": ["Hoo-hoo! The mail must go through!"],
+  "quest": {
+    "type": "deliver",
+    "item": "letter",
+    "to": "freddie_frog",
+    "reward": 4,
+    "intro": [
+      "Hoo! Mr. Mole, I'm the meadow mail carrier.",
+      "My wing is tired today. Could you take this letter to Freddie Frog?",
+      "He lives on the lily pad in the pond."
+    ],
+    "waiting": ["Freddie lives on the lily pad in the pond. Hoo!"],
+    "delivered": [
+      "A letter? For ME?",
+      "It's from my cousin! Ribbit! Here, Ollie said to give you these 4 coins."
+    ],
+    "after": ["Thanks for helping with the mail! Hoo-hoo!"]
+  }
+}

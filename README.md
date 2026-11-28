@@ -1,0 +1,160 @@
+# Mr. Mole
+
+A cozy 3D game. You're Mr. Mole, and you go around and help people with stuff.
+There's no fighting. Finishing jobs earns coins, and coins buy hats.
+
+Made with [Godot 4.7](https://godotengine.org/download). Every character, hat and
+item is a Minecraft Bedrock-style model, so you can make your own in
+[Blockbench](https://www.blockbench.net) or bring them over from a Minecraft add-on.
+
+**Play it:** https://ideaoforder.github.io/mr-mole/ (the site updates every time you push to `main`)
+
+## Running it
+
+1. Install Godot 4.7 (on a Mac, `brew install --cask godot` works, or download it from godotengine.org).
+2. Open Godot, click **Import**, and pick this folder's `project.godot`.
+3. Press **F5** (or the ▶ button) to play.
+
+| | Keyboard | Controller |
+|---|---|---|
+| Walk | WASD / arrow keys | Left stick / d-pad |
+| Turn camera | Q / E, or drag with the mouse | Right stick / shoulder buttons |
+| Talk, or jump if nobody's around | Space / Enter | A |
+| Leave the shop | Esc | B |
+| Start over (erase save) | F9 | |
+
+## How it's put together
+
+Everything in the world comes from folders, so you can add things without touching code:
+
+```
+creatures/<id>/   creature.json + model.geo.json + texture.png   anyone who lives here
+hats/<id>/        hat.json + model.geo.json + texture.png        hats for sale at Hatty's
+items/<id>/       model.geo.json + texture.png                   things quests ask you to find
+models/mr_mole/   Mr. Mole himself
+data/world.json   trees, coins, the pond, the shop stall
+```
+
+The code is in `scripts/`:
+
+- `bedrock_model.gd` turns a `.geo.json` + `.png` into a 3D model and animates it. Bones named like
+  Minecraft's (`head`, `leftLeg`, `rightArm`, `leg0`…`leg3`, `tail`) swing as the model walks.
+  A bone called `propeller` spins. Hats go on the `head` bone.
+- `main.gd` builds the world and handles talking, quests and the hat shop.
+- `creature.gd`, `player.gd`, `pickup.gd`, `hud.gd`, and `game_state.gd` (coins, hats, saving, controls).
+
+## Making a creature
+
+### Option 1: Blockbench (works on the iPad too, at web.blockbench.net)
+
+1. **File → New → Bedrock Entity.** Build it out of blocks and paint it.
+   - Make the front face **north**. That's the way Blockbench's "north" label points.
+   - Name the head bone `head` if you want it to be able to wear hats. Name legs `leftLeg`/`rightLeg`
+     (or `leg0`–`leg3` for four legs) so they walk.
+2. **File → Export → Export Bedrock Geometry**, and save the texture (**right-click the texture → Save As**).
+3. Import it:
+
+   ```sh
+   bin/import_creature ~/Downloads/dragon.geo.json --name "Sir Dragon"
+   ```
+
+### Option 2: from a Minecraft add-on
+
+Export the add-on from Minecraft (or whatever app you made it in) to get a `.mcaddon` or `.mcpack` file, then:
+
+```sh
+bin/import_creature ~/Downloads/my_creatures.mcaddon
+```
+
+Every custom mob in the add-on comes in. One catch: a mob that reuses one of Minecraft's built-in
+bodies (say, a zombie with a new skin) doesn't have its model inside the add-on, so the script will tell
+you to rebuild that one in Blockbench.
+
+### Then make it yours: `creatures/<id>/creature.json`
+
+```json
+{
+  "name": "Sir Dragon",
+  "spawn": [5, -3],
+  "behavior": "wander",
+  "wander_radius": 5,
+  "speed": 1.2,
+  "scale": 1.0,
+  "says": ["Rawr! I mean... hello!"]
+}
+```
+
+| Field | What it does |
+|---|---|
+| `spawn` | `[x, z]` where it lives. The world runs from -20 to 20 each way, and Mr. Mole starts near `[0, 4]`. Leave it out and the game picks a spot. |
+| `behavior` | `"wander"` walks around; `"stay"` stands still. |
+| `facing` | Which way it faces when standing still, in degrees. `0` is north and `180` is south. |
+| `scale` | `2.0` is twice as big. |
+| `height` | Lifts it off the ground (the owl uses this to stand on its stump). |
+| `says` | What it says when you talk to it, one line per bubble. |
+| `shop` | `true` opens the hat shop after talking. |
+| `quest` | Give it a job for Mr. Mole! See below. |
+
+### Quests
+
+There are two kinds. **collect** means "find N things":
+
+```json
+"quest": {
+  "type": "collect",
+  "item": "acorn",
+  "count": 3,
+  "spots": [[12, -10], [15, -5], [9, -14]],
+  "reward": 5,
+  "intro": ["Can you find my acorns?"],
+  "waiting": ["Still looking?"],
+  "done": ["You found them! Here's 5 coins."],
+  "after": ["Thanks again!"]
+}
+```
+
+`item` must be a folder in `items/` (`acorn`, `mushroom`, or one you make), and you need one spot per item.
+
+**deliver** means "take this to someone":
+
+```json
+"quest": {
+  "type": "deliver",
+  "item": "letter",
+  "to": "freddie_frog",
+  "reward": 4,
+  "intro": ["Please take this letter to Freddie."],
+  "waiting": ["Freddie's in the pond."],
+  "delivered": ["A letter for me? Thanks!"],
+  "after": ["Thanks for helping with the mail!"]
+}
+```
+
+A yellow **!** over someone means they have a job for you. A **?** means it's time to go back to them.
+
+## Making a hat
+
+Same idea as a creature. Build it in Blockbench sitting on the ground at the middle (y = 0), sized for a
+head 8 pixels wide. Then make `hats/<id>/` with `model.geo.json`, `texture.png` and a `hat.json`:
+
+```json
+{ "name": "Cowboy Hat", "price": 7 }
+```
+
+## Starter art
+
+The starter characters, hats and items come from `tools/build_art.rb` (plain Ruby, no gems). It draws
+each model with a little Ruby DSL and paints the texture, including faces drawn as text:
+
+```ruby
+cube [-4, 3, -11], [8, 7, 5], fur, decals: { north: ["........", "........", ".k....k."] }
+```
+
+Run `ruby tools/build_art.rb` to rebuild them all, or `ruby tools/build_art.rb mole` for just one. Once
+you've edited a model in Blockbench, take it out of that file so a rebuild doesn't overwrite it.
+
+## Publishing
+
+`.github/workflows/pages.yml` exports the web build and puts it on GitHub Pages on every push to `main`.
+It uses the single-threaded web export, so it runs on plain GitHub Pages and in iPad Safari, and
+Bluetooth controllers like the 8BitDo work there.

@@ -1,0 +1,21 @@
+{
+  "name": "Freddie Frog",
+  "spawn": [10, 9],
+  "height": 0.05,
+  "facing": 48,
+  "says": ["Ribbit! Nice hat."],
+  "quest": {
+    "type": "collect",
+    "item": "mushroom",
+    "count": 4,
+    "spots": [[-15, -12], [-3, 14], [16, 15], [-17, 0]],
+    "reward": 6,
+    "intro": [
+      "Ribbit! I'm making mushroom soup, but I can't hop very far from my pond.",
+      "Could you find 4 red mushrooms? They grow all over the meadow."
+    ],
+    "waiting": ["Still need mushrooms for my soup! Look near the edges of the meadow."],
+    "done": ["Mushrooms! My soup is saved! Ribbit! Here's 6 coins."],
+    "after": ["Mmm, mushroom soup. Want a sip? No? More for me! Ribbit!"]
+  }
+}

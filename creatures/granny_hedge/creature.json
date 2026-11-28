@@ -1,0 +1,24 @@
+{
+  "name": "Granny Hedge",
+  "spawn": [7, -6],
+  "facing": 130,
+  "says": ["Lovely day for a stroll, isn't it?"],
+  "quest": {
+    "type": "collect",
+    "item": "acorn",
+    "count": 3,
+    "spots": [[12, -10], [15, -5], [9, -14]],
+    "reward": 5,
+    "intro": [
+      "Oh, Mr. Mole! Thank goodness you're here.",
+      "I was carrying acorns home and they rolled away into the woods!",
+      "Could you find 3 acorns for me? They're over by the trees."
+    ],
+    "waiting": ["Any luck with my acorns, dear? Try near the trees."],
+    "done": [
+      "My acorns! All three of them!",
+      "You're the kindest mole in the meadow. Here are 5 coins."
+    ],
+    "after": ["Thank you again for finding my acorns, dear."]
+  }
+}

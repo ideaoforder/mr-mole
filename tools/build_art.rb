@@ -1,0 +1,457 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Builds the starter art for Mr. Mole: Minecraft Bedrock-style ".geo.json"
+# models plus painted PNG textures. No gems needed.
+#
+#   ruby tools/build_art.rb              # rebuild everything
+#   ruby tools/build_art.rb mole hat     # only models whose id matches
+#
+# Every model this writes can be opened in Blockbench ("Bedrock Entity"). Once
+# you've hand-edited one there, delete its definition below (or just don't
+# rebuild it) so your edits don't get overwritten.
+#
+# Coordinates are Bedrock model units (16 = 1 meter, 1 block). Models face -Z
+# (north). +X in Bedrock is the model's LEFT side, same as Minecraft.
+#
+# Each cube gets a block of texture laid out Minecraft "box UV" style. Paint
+# details with `decals:`: one string per pixel row, as you look at that face
+# from outside. Characters are looked up in the palette; "." leaves the base
+# colour and "_" makes the pixel transparent.
+
+require "json"
+require "zlib"
+require "fileutils"
+
+ROOT = File.expand_path("..", __dir__)
+
+module PNG
+  def self.write(path, width, height, pixels)
+    raw = String.new(encoding: Encoding::BINARY)
+    height.times do |y|
+      raw << "\x00".b
+      width.times { |x| raw << pixels[(y * width) + x].pack("C4") }
+    end
+    png = "\x89PNG\r\n\x1a\n".b
+    png << chunk("IHDR", [width, height, 8, 6, 0, 0, 0].pack("NNCCCCC"))
+    png << chunk("IDAT", Zlib::Deflate.deflate(raw, Zlib::BEST_COMPRESSION))
+    png << chunk("IEND", "".b)
+    File.binwrite(path, png)
+  end
+
+  def self.chunk(type, data)
+    body = type.b + data.b
+    [data.bytesize].pack("N") + body + [Zlib.crc32(body)].pack("N")
+  end
+end
+
+class Model
+  BASE_PALETTE = {
+    "k" => "#161212", "w" => "#ffffff", "r" => "#d83a3a", "b" => "#3a6fd8",
+    "y" => "#f5c542", "g" => "#4caf50", "p" => "#f2a7b0", "o" => "#f0a030",
+  }.freeze
+  FACE_LIGHT = { "up" => 1.12, "down" => 0.72, "north" => 1.0, "south" => 0.94,
+                 "east" => 0.88, "west" => 0.88 }.freeze
+
+  Bone = Struct.new(:name, :pivot, :parent, :rotation, :cubes)
+  Cube = Struct.new(:origin, :size, :color, :faces, :decals, :rotation, :pivot, :uv)
+
+  attr_reader :id
+
+  def initialize(id, path, palette = {})
+    @id = id
+    @path = path
+    @palette = BASE_PALETTE.merge(palette)
+    @bones = []
+  end
+
+  def bone(name, pivot, parent: nil, rotation: nil)
+    @current = Bone.new(name, pivot, parent, rotation, [])
+    @bones << @current
+    yield if block_given?
+  end
+
+  # color: base colour. faces: per-face base colour overrides.
+  def cube(origin, size, color, faces: {}, decals: {}, rotation: nil, pivot: nil)
+    raise "#{@id}: cube sizes must be whole numbers" unless size.all? { |s| s.is_a?(Integer) && s.positive? }
+
+    @current.cubes << Cube.new(origin, size, color, faces, decals, rotation, pivot, nil)
+  end
+
+  def build!
+    tex_w, tex_h = pack_uvs
+    FileUtils.mkdir_p(File.join(ROOT, @path))
+    PNG.write(File.join(ROOT, @path, "texture.png"), tex_w, tex_h, paint(tex_w, tex_h))
+    File.write(File.join(ROOT, @path, "model.geo.json"), JSON.pretty_generate(geometry(tex_w, tex_h)) + "\n")
+    puts format("  %-28s %dx%d texture, %d bones", @path, tex_w, tex_h, @bones.size)
+  end
+
+  private
+
+  def cubes
+    @bones.flat_map(&:cubes)
+  end
+
+  # Shelf-pack each cube's box-UV block into the smallest square texture.
+  def pack_uvs
+    blocks = cubes.map { |c| w, h, d = c.size; [c, (2 * d) + (2 * w), d + h] }
+    blocks.sort_by! { |_, bw, bh| [-bh, -bw] }
+    [16, 32, 64, 128, 256].each do |size|
+      next if blocks.any? { |_, bw, _| bw > size }
+
+      x = y = row = 0
+      placed = blocks.map do |c, bw, bh|
+        if x + bw > size
+          x = 0
+          y += row
+          row = 0
+        end
+        spot = [c, x, y]
+        x += bw
+        row = [row, bh].max
+        spot
+      end
+      next if y + row > size
+
+      placed.each { |c, px, py| c.uv = [px, py] }
+      return [size, size]
+    end
+    raise "#{@id}: too much texture to fit in 256x256"
+  end
+
+  def face_rects(cube)
+    u, v = cube.uv
+    w, h, d = cube.size
+    {
+      "east" => [u, v + d, d, h], "north" => [u + d, v + d, w, h],
+      "west" => [u + d + w, v + d, d, h], "south" => [u + (2 * d) + w, v + d, w, h],
+      "up" => [u + d, v, w, d], "down" => [u + d + w, v, w, d],
+    }
+  end
+
+  def paint(tex_w, tex_h)
+    pixels = Array.new(tex_w * tex_h) { [0, 0, 0, 0] }
+    rng = Random.new(@id.sum)
+    cubes.each do |cube|
+      face_rects(cube).each do |face, (fx, fy, fw, fh)|
+        light = FACE_LIGHT.fetch(face)
+        base = rgba(cube.faces.fetch(face.to_sym, cube.color))
+        fh.times do |y|
+          fw.times do |x|
+            pixels[((fy + y) * tex_w) + fx + x] = shade(base, light * (1 + ((rng.rand - 0.5) * 0.1)))
+          end
+        end
+        Array(cube.decals[face.to_sym]).each_with_index do |row, y|
+          row.each_char.with_index do |ch, x|
+            next if ch == "." || x >= fw || y >= fh
+
+            color = ch == "_" ? [0, 0, 0, 0] : shade(rgba(@palette.fetch(ch)), light)
+            pixels[((fy + y) * tex_w) + fx + x] = color
+          end
+        end
+      end
+    end
+    pixels
+  end
+
+  def geometry(tex_w, tex_h)
+    {
+      "format_version" => "1.12.0",
+      "minecraft:geometry" => [{
+        "description" => {
+          "identifier" => "geometry.#{@id}", "texture_width" => tex_w, "texture_height" => tex_h,
+          "visible_bounds_width" => 3, "visible_bounds_height" => 3, "visible_bounds_offset" => [0, 1, 0],
+        },
+        "bones" => @bones.map do |b|
+          bone = { "name" => b.name, "pivot" => b.pivot }
+          bone["parent"] = b.parent if b.parent
+          bone["rotation"] = b.rotation if b.rotation
+          bone["cubes"] = b.cubes.map do |c|
+            cube = { "origin" => c.origin, "size" => c.size, "uv" => c.uv }
+            cube["rotation"] = c.rotation if c.rotation
+            cube["pivot"] = c.pivot if c.pivot
+            cube
+          end
+          bone.delete("cubes") if bone["cubes"].empty?
+          bone
+        end,
+      }],
+    }
+  end
+
+  def rgba(hex)
+    h = hex.delete("#")
+    [h[0, 2], h[2, 2], h[4, 2], h.length >= 8 ? h[6, 2] : "ff"].map { |x| x.to_i(16) }
+  end
+
+  def shade(color, factor)
+    color[0, 3].map { |c| (c * factor).round.clamp(0, 255) } + [color[3]]
+  end
+end
+
+MODELS = []
+def model(id, path, palette = {}, &block)
+  m = Model.new(id, path, palette)
+  m.instance_eval(&block)
+  MODELS << m
+end
+
+# --- Mr. Mole ---------------------------------------------------------------
+
+model "mr_mole", "models/mr_mole", "n" => "#3a2626" do
+  fur = "#5b4a42"
+  pink = "#f2a7b0"
+  bone "body", [0, 6, 0] do
+    cube [-5, 2, -6], [10, 8, 12], fur, faces: { down: "#7a675c" }
+  end
+  bone "head", [0, 7, -6], parent: "body" do
+    cube [-4, 3, -11], [8, 7, 5], fur, decals: { north: ["........", "........", ".k....k.", "........"] }
+  end
+  bone "snout", [0, 5, -11], parent: "head" do
+    cube [-2, 4, -14], [4, 3, 3], pink, decals: { north: ["....", ".nn.", "...."] }
+  end
+  bone "leftArm", [5, 4, -4], parent: "body" do
+    cube [5, 1, -8], [3, 2, 4], pink, decals: { north: ["w.w"] }
+  end
+  bone "rightArm", [-5, 4, -4], parent: "body" do
+    cube [-8, 1, -8], [3, 2, 4], pink, decals: { north: ["w.w"] }
+  end
+  bone "leftLeg", [3, 2, 3], parent: "body" do
+    cube [2, 0, 1], [3, 2, 4], pink
+  end
+  bone "rightLeg", [-3, 2, 3], parent: "body" do
+    cube [-5, 0, 1], [3, 2, 4], pink
+  end
+  bone "tail", [0, 5, 6], parent: "body" do
+    cube [-1, 4, 6], [2, 1, 3], pink
+  end
+end
+
+# --- Villagers ----------------------------------------------------------------
+
+model "granny_hedge", "creatures/granny_hedge", "c" => "#e88a9a", "n" => "#2a1a1a", "s" => "#e6d4b4" do
+  spines = "#6b4a2f"
+  face = "#e8c9a0"
+  bone "body", [0, 5, 0] do
+    cube [-5, 1, -5], [10, 8, 10], spines,
+         decals: { up: ["s...s...s.", "...s...s..", ".s...s...s", "...s...s..", "s...s...s.",
+                        "...s...s..", ".s...s...s", "...s...s..", "s...s...s.", "...s...s.."] }
+  end
+  bone "spikes", [0, 9, 0], parent: "body" do
+    [[-4, -3], [-1, -4], [2, -3], [-3, 1], [1, 0], [-1, 3], [2, 3]].each do |x, z|
+      cube [x, 9, z], [2, 2, 2], spines, faces: { up: "#d8c3a0" }
+    end
+  end
+  bone "shawl", [0, 4, -5], parent: "body" do
+    cube [-5, 2, -6], [10, 4, 2], "#8e5aa8", decals: { north: ["..........", "....yy....", "....yy...."] }
+  end
+  bone "head", [0, 5, -6], parent: "body" do
+    cube [-3, 3, -10], [6, 5, 4], face,
+         decals: { north: ["......", ".k..k.", "......", "c....c", "......"] }
+  end
+  bone "nose", [0, 4, -10], parent: "head" do
+    cube [-1, 4, -12], [2, 2, 2], face, decals: { north: ["nn", ".."] }
+  end
+  bone "leftArm", [3, 1, -3], parent: "body" do
+    cube [2, 0, -4], [2, 1, 2], face
+  end
+  bone "rightArm", [-3, 1, -3], parent: "body" do
+    cube [-4, 0, -4], [2, 1, 2], face
+  end
+  bone "leftLeg", [3, 1, 2], parent: "body" do
+    cube [2, 0, 1], [2, 1, 2], face
+  end
+  bone "rightLeg", [-3, 1, 2], parent: "body" do
+    cube [-4, 0, 1], [2, 1, 2], face
+  end
+end
+
+model "ollie_owl", "creatures/ollie_owl", "e" => "#e6d3b0", "c" => "#2c4a8f" do
+  feathers = "#8a6a4a"
+  bone "body", [0, 6, 0] do
+    cube [-4, 2, -3], [8, 9, 7], feathers,
+         decals: { north: ["........", ".eeeeee.", ".eeeeee.", ".eeeeee.", ".eeeeee.",
+                           ".eeeeee.", "..eeee..", "..eeee..", "........"] }
+  end
+  bone "head", [0, 11, 0], parent: "body" do
+    cube [-4, 11, -3], [8, 6, 7], feathers,
+         decals: { north: ["........", ".ww..ww.", ".wk..kw.", "...oo...", "...oo...", "........"] }
+  end
+  bone "cap", [0, 17, 0], parent: "head" do
+    cube [-4, 17, -3], [8, 2, 7], "#3b5bab", decals: { north: ["...yy...", "........"] }
+    cube [-4, 17, -5], [8, 1, 2], "#2c4a8f"
+  end
+  bone "satchel", [0, 6, 4], parent: "body" do
+    cube [-3, 4, 4], [6, 4, 1], "#a0522d", decals: { south: ["......", "..yy..", "......", "......"] }
+  end
+  bone "leftWing", [4, 10, 0], parent: "body" do
+    cube [4, 3, -2], [1, 7, 5], "#6e5238"
+  end
+  bone "rightWing", [-4, 10, 0], parent: "body" do
+    cube [-5, 3, -2], [1, 7, 5], "#6e5238"
+  end
+  bone "leftLeg", [2, 2, 0], parent: "body" do
+    cube [1, 0, -3], [2, 2, 2], "#f0a830"
+  end
+  bone "rightLeg", [-2, 2, 0], parent: "body" do
+    cube [-3, 0, -3], [2, 2, 2], "#f0a830"
+  end
+end
+
+model "freddie_frog", "creatures/freddie_frog", "m" => "#2f5a24", "e" => "#cfe6a0" do
+  green = "#5fae4a"
+  bone "body", [0, 3, 0] do
+    cube [-4, 1, -4], [8, 5, 8], green,
+         faces: { down: "#cfe6a0" },
+         decals: { north: ["........", "........", "mmmmmmmm", ".eeeeee.", "..eeee.."] }
+  end
+  bone "eyes", [0, 6, -2], parent: "body" do
+    cube [-4, 6, -3], [3, 2, 3], green, decals: { north: ["wkw", "www"] }
+    cube [1, 6, -3], [3, 2, 3], green, decals: { north: ["wkw", "www"] }
+  end
+  bone "crown", [0, 8, -2], parent: "eyes" do
+    cube [-1, 6, -1], [2, 1, 2], "#f5c542"
+  end
+  bone "leftLeg", [3, 2, 2], parent: "body" do
+    cube [3, 0, 0], [3, 2, 5], green
+  end
+  bone "rightLeg", [-3, 2, 2], parent: "body" do
+    cube [-6, 0, 0], [3, 2, 5], green
+  end
+  bone "leftArm", [3, 1, -3], parent: "body" do
+    cube [2, 0, -6], [2, 1, 2], green
+  end
+  bone "rightArm", [-3, 1, -3], parent: "body" do
+    cube [-4, 0, -6], [2, 1, 2], green
+  end
+end
+
+model "hatty_rabbit", "creatures/hatty_rabbit", "n" => "#e88aa0", "i" => "#f2b8c6", "a" => "#ffffff" do
+  fur = "#ebe3da"
+  bone "body", [0, 5, 0] do
+    cube [-4, 2, -3], [8, 8, 6], fur
+  end
+  bone "apron", [0, 5, -3], parent: "body" do
+    cube [-3, 2, -4], [6, 6, 1], "#4a8fd6", decals: { north: ["......", "......", ".aaaa.", ".a..a.", ".aaaa.", "......"] }
+  end
+  bone "head", [0, 10, 0], parent: "body" do
+    cube [-3, 10, -3], [6, 5, 5], fur, decals: { north: ["......", ".k..k.", "..nn..", "......", "......"] }
+  end
+  bone "ears", [0, 15, 0], parent: "head" do
+    cube [-3, 15, -1], [2, 6, 1], fur, decals: { north: ["..", "ii", "ii", "ii", "ii", ".."] }
+    cube [1, 15, -1], [2, 6, 1], fur, decals: { north: ["..", "ii", "ii", "ii", "ii", ".."] }
+  end
+  bone "leftArm", [4, 9, 0], parent: "body" do
+    cube [4, 4, -2], [2, 5, 2], fur
+  end
+  bone "rightArm", [-4, 9, 0], parent: "body" do
+    cube [-6, 4, -2], [2, 5, 2], fur
+  end
+  bone "leftLeg", [2, 2, 0], parent: "body" do
+    cube [1, 0, -4], [3, 2, 5], fur
+  end
+  bone "rightLeg", [-2, 2, 0], parent: "body" do
+    cube [-4, 0, -4], [3, 2, 5], fur
+  end
+  bone "tail", [0, 5, 3], parent: "body" do
+    cube [-1, 4, 3], [2, 2, 2], "#ffffff"
+  end
+end
+
+# An example of a creature your kid might make (it lives in creatures/ too).
+model "sparkle_snail", "creatures/sparkle_snail", "q" => "#e6a0f0", "s" => "#fff7a0" do
+  body = "#e8d35a"
+  bone "body", [0, 1, 0] do
+    cube [-2, 0, -6], [4, 2, 10], body
+    cube [-2, 2, -6], [4, 3, 2], body, decals: { north: ["....", "....", ".kk."] }
+  end
+  bone "eyes", [0, 5, -5], parent: "body" do
+    cube [-2, 5, -6], [1, 3, 1], body, faces: { up: "#161212" }
+    cube [1, 5, -6], [1, 3, 1], body, faces: { up: "#161212" }
+  end
+  bone "shell", [0, 2, 0], parent: "body" do
+    spiral = ["......", ".qqqq.", ".q..q.", ".q.qq.", ".q....", "......"]
+    cube [-3, 2, -3], [6, 6, 6], "#b05fc8", decals: { east: spiral, west: spiral, up: ["..s...", "....s.", ".s....", "...s..", "s....s", "..s..."] }
+  end
+end
+
+# --- Hats (built for an 8-wide head, sitting at y = 0) ---------------------
+
+model "miner_helmet", "hats/miner_helmet", "l" => "#fffbd0" do
+  bone "hat", [0, 0, 0] do
+    cube [-4, 0, -4], [8, 2, 8], "#f2c230"
+    cube [-3, 2, -3], [6, 1, 6], "#f2c230"
+    cube [-1, 1, -5], [2, 2, 1], "#8a8a8a", decals: { north: ["ll", "ll"] }
+  end
+end
+
+model "top_hat", "hats/top_hat" do
+  bone "hat", [0, 0, 0] do
+    cube [-5, 0, -5], [10, 1, 10], "#222222"
+    band = ["......"] * 5 + ["rrrrrr", "......"]
+    cube [-3, 1, -3], [6, 7, 6], "#2a2a2a", decals: { north: band, south: band, east: band, west: band }
+  end
+end
+
+model "party_hat", "hats/party_hat", "d" => "#7fd8ff" do
+  pink = "#ff6fb5"
+  bone "hat", [0, 0, 0] do
+    cube [-3, 0, -3], [6, 2, 6], pink, decals: { north: ["d..d..", "...d.d"], south: ["d..d..", "...d.d"] }
+    cube [-2, 2, -2], [4, 2, 4], pink, decals: { north: [".d..", "..d."], south: [".d..", "..d."] }
+    cube [-1, 4, -1], [2, 2, 2], pink
+    cube [-1, 6, -1], [2, 1, 2], "#ffffff"
+  end
+end
+
+model "propeller_cap", "hats/propeller_cap" do
+  bone "hat", [0, 0, 0] do
+    quarters = ["rrrrbbbb"] * 2
+    cube [-4, 0, -4], [8, 2, 8], "#d83a3a", decals: { north: quarters, south: quarters }
+    cube [-4, 0, -6], [8, 1, 2], "#3a6fd8"
+    cube [-1, 2, -1], [2, 1, 2], "#f5c542"
+  end
+  bone "propeller", [0, 3, 0], parent: "hat" do
+    cube [-5, 3, -1], [10, 1, 2], "#f5c542", decals: { up: ["rr......bb", "rr......bb"] }
+  end
+end
+
+model "crown", "hats/crown", "e" => "#3ad86a" do
+  gold = "#f5c542"
+  bone "hat", [0, 0, 0] do
+    gems = [".r..b.e.", "........"]
+    cube [-4, 0, -4], [8, 2, 8], gold, decals: { north: gems, south: gems, east: gems, west: gems }
+    [[-4, -4], [2, -4], [-4, 2], [2, 2]].each { |x, z| cube [x, 2, z], [2, 2, 2], gold }
+    cube [-1, 2, -4], [2, 1, 1], gold
+    cube [-1, 2, 3], [2, 1, 1], gold
+  end
+end
+
+# --- Items ----------------------------------------------------------------------
+
+model "acorn", "items/acorn" do
+  bone "acorn", [0, 0, 0] do
+    cube [-2, 0, -2], [4, 3, 4], "#c08040"
+    cube [-2, 3, -2], [4, 2, 4], "#6b4423"
+    cube [-1, 5, -1], [1, 1, 1], "#4a2e17"
+  end
+end
+
+model "mushroom", "items/mushroom" do
+  dots = ["......", ".w..w.", "......", "...w..", ".w....", "....w."]
+  bone "mushroom", [0, 0, 0] do
+    cube [-1, 0, -1], [2, 3, 2], "#f1e6cf"
+    cube [-3, 3, -3], [6, 2, 6], "#d8403a", decals: { up: dots, north: ["w..w..", "......"] }
+  end
+end
+
+model "coin", "items/coin", "d" => "#c9951f", "Y" => "#ffe68a" do
+  face = [".dddd.", "dyyyyd", "dyYYyd", "dyYYyd", "dyyyyd", ".dddd."].map { |r| r.tr(".", "_") }
+  bone "coin", [0, 0, 0] do
+    cube [-3, 0, 0], [6, 6, 1], "#f5c542", decals: { north: face, south: face }
+  end
+end
+
+wanted = ARGV
+selected = MODELS.select { |m| wanted.empty? || wanted.any? { |w| m.id.include?(w) } }
+puts "Building #{selected.size} model(s):"
+selected.each(&:build!)

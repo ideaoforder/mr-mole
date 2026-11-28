@@ -112,10 +112,10 @@ func build(geo_path: String, texture_path: String, geometry_id := "") -> bool:
 		var parent_key: String = parents[key]
 		if bones.has(parent_key) and parent_key != key:
 			bones[parent_key].add_child(node)
-			node.position = pivots[key] - pivots[parent_key]
+			node.position = (pivots[key] - pivots[parent_key]) * UNITS
 		else:
 			rig.add_child(node)
-			node.position = pivots[key]
+			node.position = pivots[key] * UNITS
 		_classify(node, key)
 
 	# Measure the whole model and the head.

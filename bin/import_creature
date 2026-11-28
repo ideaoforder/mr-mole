@@ -102,6 +102,31 @@ def geometries_in(data)
   found
 end
 
+# Some creature apps put every leg's cube in one bone (say leg3) and leave
+# leg0..leg2 empty, so all four legs would swing together. Hand each cube to
+# the empty leg bone whose pivot is nearest, so they walk properly.
+def split_legs(bones)
+  legs = bones.select { |b| b["name"].to_s =~ /leg/i }
+  crowded = legs.find { |b| Array(b["cubes"]).size > 1 }
+  empty = legs.select { |b| Array(b["cubes"]).empty? }
+  return 0 unless crowded && !empty.empty?
+
+  moved = 0
+  crowded["cubes"].dup.each do |cube|
+    cx = cube["origin"][0] + (cube["size"][0] / 2.0)
+    cz = cube["origin"][2] + (cube["size"][2] / 2.0)
+    distance = ->(b) { (b["pivot"][0] - cx)**2 + (b["pivot"][2] - cz)**2 }
+    home = (empty + [crowded]).min_by(&distance)
+    next if home.equal?(crowded)
+
+    crowded["cubes"].delete(cube)
+    (home["cubes"] ||= []) << cube
+    empty.delete(home)
+    moved += 1
+  end
+  moved
+end
+
 def slug(text)
   text.to_s.sub(/\Ageometry\./, "").split(":").last.downcase.gsub(/[^a-z0-9]+/, "_").gsub(/\A_|_\z/, "")
 end
@@ -125,6 +150,14 @@ unzip_all(work)
 
 geometries = {}
 entities = []
+
+# Display names live in texts/en_US.lang: entity.<identifier>.name=Creeper
+LANG_NAMES = {}
+Dir.glob(File.join(work, "**", "texts", "en_US.lang"), File::FNM_CASEFOLD).each do |path|
+  File.foreach(path, encoding: "bom|utf-8") do |line|
+    LANG_NAMES[Regexp.last_match(1)] = Regexp.last_match(2).strip if line =~ /\Aentity\.(.+?)\.name=(.+)/
+  end
+end
 Dir.glob(File.join(work, "**", "*.json")).each do |path|
   data = read_json(path)
   next unless data
@@ -164,7 +197,7 @@ entities.each do |path, desc|
     next
   end
   texture = find_texture(work, path, tex_ref)
-  imports << { name: name, geo: geo, texture: texture }
+  imports << { name: LANG_NAMES.fetch(desc["identifier"], name), geo: geo, texture: texture }
 end
 
 # No entity files (e.g. a Blockbench export): pair each model with a texture.
@@ -199,6 +232,8 @@ imports.each do |imp|
   next if options[:dry_run]
 
   FileUtils.mkdir_p(dir)
+  moved = split_legs(geo[:bones])
+  puts "  gave #{moved} leg(s) their own bone so they can walk" if moved.positive?
   model = {
     "format_version" => "1.12.0",
     "minecraft:geometry" => [{

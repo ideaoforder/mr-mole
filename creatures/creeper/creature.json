@@ -1,0 +1,14 @@
+{
+  "name": "Creeper",
+  "spawn": [
+    -3,
+    2
+  ],
+  "behavior": "wander",
+  "wander_radius": 4,
+  "speed": 1.2,
+  "scale": 1.0,
+  "says": [
+    "Hi, Mr. Mole! I'm Creeper!"
+  ]
+}

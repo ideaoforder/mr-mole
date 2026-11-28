@@ -21,11 +21,11 @@ item is a Minecraft Bedrock-style model, so you can make your own in
 | Turn camera | Q / E, or drag with the mouse | Right stick / shoulder buttons |
 | Talk, dig into a molehill, or jump | Space / Enter | A |
 | Leave the shop / stay put | Esc | B |
-| Start over (erase save) | F9 | |
+| Menu (start over) | Tab / P | Start (+) |
 
 On an iPad without a controller, touch the screen and on-screen controls appear: a thumbstick
-wherever your left thumb lands, A and B buttons on the right, and drag anywhere else on the right
-to turn the camera.
+wherever your left thumb lands, A and B buttons on the right, a menu button in the top right, and
+drag anywhere else on the right to turn the camera.
 
 **Tunnels:** every molehill connects to every other one. Walk up to one, press A to dig in, pick
 where to go, and Mr. Mole pops out over there. Add more in `data/world.json`:

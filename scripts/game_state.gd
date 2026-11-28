@@ -118,6 +118,7 @@ func _setup_controls() -> void:
 	# One friendly button: talk to whoever's nearby, otherwise jump.
 	_bind("action", [KEY_SPACE, KEY_ENTER, KEY_J], [JOY_BUTTON_A])
 	_bind("back", [KEY_ESCAPE, KEY_BACKSPACE, KEY_K], [JOY_BUTTON_B])
+	_bind("menu", [KEY_TAB, KEY_P], [JOY_BUTTON_START])
 	_bind("reset_save", [KEY_F9], [])
 
 

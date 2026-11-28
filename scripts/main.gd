@@ -9,6 +9,8 @@ extends Node3D
 
 const TALK_RANGE := 2.0
 const DIG_RANGE := 1.5
+const MENU_CHOICES := ["Keep playing", "Start over"]
+const CONFIRM_CHOICES := ["No, keep my stuff", "Yes, start over"]
 
 var player: Player
 var hud: Hud
@@ -27,6 +29,8 @@ var _busy := false  ## mid-animation: ignore input
 var _tunnel_open := false
 var _tunnel_from := 0
 var _tunnel_index := 0
+var _menu := ""  ## "", "menu" or "confirm"
+var _menu_index := 0
 var _materials := {}
 
 
@@ -62,6 +66,12 @@ func _process(_delta: float) -> void:
 		GameState.reset()
 		return
 	if _busy:
+		return
+	if _menu != "":
+		_menu_input()
+		return
+	if Input.is_action_just_pressed("menu") and not _shop_open and not _tunnel_open and _lines.is_empty():
+		_open_menu()
 		return
 	if _shop_open:
 		_shop_input()
@@ -386,6 +396,48 @@ func _dirt_burst(at: Vector3) -> void:
 	p.emitting = true
 	get_tree().create_timer(1.5).timeout.connect(p.queue_free)
 
+
+# --- Menu -------------------------------------------------------------------
+
+func _open_menu() -> void:
+	_menu = "menu"
+	_menu_index = 0
+	player.frozen = true
+	hud.set_prompt("")
+	_show_menu()
+
+
+func _menu_input() -> void:
+	var choices: Array = MENU_CHOICES if _menu == "menu" else CONFIRM_CHOICES
+	if Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
+		_menu_index = posmod(_menu_index + 1, choices.size())
+		_show_menu()
+	elif Input.is_action_just_pressed("back") or Input.is_action_just_pressed("menu"):
+		_close_menu()
+	elif Input.is_action_just_pressed("action"):
+		if _menu == "menu" and _menu_index == 1:
+			_menu = "confirm"
+			_menu_index = 0  # default to "no", so a stray button press is safe
+			_show_menu()
+		elif _menu == "confirm" and _menu_index == 1:
+			GameState.reset()
+		else:
+			_close_menu()
+
+
+func _show_menu() -> void:
+	if _menu == "menu":
+		hud.show_picker("Menu", MENU_CHOICES[_menu_index], "",
+			"Left/Right: choose   A: pick   B: back")
+	else:
+		hud.show_picker("Start over?", CONFIRM_CHOICES[_menu_index],
+			"This erases your coins, hats and quests.", "Left/Right: choose   A: pick   B: back")
+
+
+func _close_menu() -> void:
+	_menu = ""
+	hud.hide_picker()
+	player.frozen = false
 
 # --- Loading creatures ------------------------------------------------------
 

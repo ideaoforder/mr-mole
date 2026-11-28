@@ -55,8 +55,10 @@ func _input(event: InputEvent) -> void:
 
 func _touch_down(index: int, pos: Vector2) -> void:
 	var size := _canvas.size
-	for action: String in _buttons(size):
-		if pos.distance_to(_buttons(size)[action]) < BUTTON_RADIUS * 1.3:
+	var buttons := _buttons(size)
+	for action: String in buttons:
+		var reach := 50.0 if action == "menu" else BUTTON_RADIUS * 1.3
+		if pos.distance_to(buttons[action]) < reach:
 			_button_touches[index] = action
 			Input.action_press(action)
 			return
@@ -101,6 +103,7 @@ func _buttons(size: Vector2) -> Dictionary:
 	return {
 		"action": Vector2(size.x - 110, size.y - 120),
 		"back": Vector2(size.x - 250, size.y - 70),
+		"menu": Vector2(size.x - 60, 60),
 	}
 
 
@@ -109,6 +112,11 @@ func _draw_controls() -> void:
 	var b := _buttons(size)
 	_draw_button(b["action"], "A", Color(0.3, 0.75, 0.35), _button_touches.values().has("action"))
 	_draw_button(b["back"], "B", Color(0.85, 0.35, 0.35), _button_touches.values().has("back"))
+	# Menu button: three lines in a small circle, top right.
+	var m: Vector2 = b["menu"]
+	_canvas.draw_circle(m, 34, Color(0, 0, 0, 0.35))
+	for dy in [-10, 0, 10]:
+		_canvas.draw_line(m + Vector2(-14, dy), m + Vector2(14, dy), Color.WHITE, 4.0)
 	if _stick_touch != -1:
 		_canvas.draw_circle(_stick_base, STICK_RADIUS, Color(1, 1, 1, 0.18))
 		_canvas.draw_arc(_stick_base, STICK_RADIUS, 0, TAU, 48, Color(1, 1, 1, 0.5), 4.0)

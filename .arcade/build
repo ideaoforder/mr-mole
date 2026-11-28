@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Arcade build hook: `.arcade/build <out_dir>` puts a playable copy of the game in <out_dir>.
+# Needs Godot 4 on PATH (or GODOT=/Applications/Godot.app/Contents/MacOS/Godot) with the web
+# export templates installed. Same steps as .github/workflows/pages.yml.
+set -euo pipefail
+out="${1:?usage: .arcade/build <out_dir>}"
+godot="${GODOT:-godot}"
+"$godot" --headless --import          # a fresh clone has no .godot/ import cache
+"$godot" --headless --export-release "Web" "$out/index.html"
+test -f "$out/index.pck"

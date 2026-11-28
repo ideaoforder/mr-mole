@@ -15,6 +15,8 @@ var _shop := PanelContainer.new()
 var _shop_title := Label.new()
 var _shop_item := Label.new()
 var _shop_info := Label.new()
+var _shop_hint := Label.new()
+var _fade := ColorRect.new()
 var _toast_tween: Tween
 var _type_tween: Tween
 
@@ -70,14 +72,18 @@ func _ready() -> void:
 	_style(_shop_title, 28, Color(0.55, 0.3, 0.6))
 	_style(_shop_item, 44, BROWN)
 	_style(_shop_info, 28, BROWN)
-	var shop_hint := Label.new()
-	_style(shop_hint, 20, Color(0.55, 0.45, 0.35))
-	shop_hint.text = "Left/Right: look   A: buy or wear   B: leave"
-	shop_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	shop_box.add_child(shop_hint)
+	_style(_shop_hint, 20, Color(0.55, 0.45, 0.35))
+	_shop_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shop_box.add_child(_shop_hint)
 	_shop.add_child(shop_box)
 	_shop.visible = false
 	root.add_child(_shop)
+
+	# Full-screen fade, used when tunnelling between molehills.
+	_fade.color = Color(0.08, 0.05, 0.03, 0.0)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_fade, 0, 0, 1, 1)
+	root.add_child(_fade)
 
 	set_coins(GameState.coins)
 	GameState.coins_changed.connect(set_coins)
@@ -125,15 +131,24 @@ func hide_dialog() -> void:
 	_dialog.visible = false
 
 
-func show_shop(title: String, item: String, info: String) -> void:
+## A "pick one with left/right" panel, used by the hat shop and the tunnels.
+func show_picker(title: String, item: String, info: String, hint: String) -> void:
 	_shop.visible = true
 	_shop_title.text = title
 	_shop_item.text = "<  %s  >" % item
 	_shop_info.text = info
+	_shop_hint.text = hint
 
 
-func hide_shop() -> void:
+func hide_picker() -> void:
 	_shop.visible = false
+
+
+## Fade the screen to dark (1.0) or back (0.0). Await the result to wait for it.
+func fade(to: float, duration := 0.3) -> Signal:
+	var tween := create_tween()
+	tween.tween_property(_fade, "color:a", to, duration)
+	return tween.finished
 
 
 func _style(label: Label, size: int, color: Color, outline := false) -> void:

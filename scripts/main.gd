@@ -8,12 +8,14 @@ extends Node3D
 ##   data/world.json  trees, coins, the pond, where everyone lives
 
 const TALK_RANGE := 2.0
+const DIG_RANGE := 1.5
 
 var player: Player
 var hud: Hud
 var creatures := {}  ## id -> Creature
 var hats: Array[Dictionary] = []  ## sorted by price; index 0 is "no hat"
 var world := {}
+var molehills: Array[Dictionary] = []  ## {name, position}; dig into one, pop out of another
 
 var _lines: Array = []
 var _speaker: Creature
@@ -21,6 +23,10 @@ var _after_dialog := Callable()
 var _shop_open := false
 var _shop_index := 0
 var _nearby: Creature
+var _busy := false  ## mid-animation: ignore input
+var _tunnel_open := false
+var _tunnel_from := 0
+var _tunnel_index := 0
 var _materials := {}
 
 
@@ -45,6 +51,9 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
+	var touch := TouchControls.new()
+	touch.player = player
+	add_child(touch)
 	_refresh_markers()
 
 
@@ -52,17 +61,29 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("reset_save"):
 		GameState.reset()
 		return
+	if _busy:
+		return
 	if _shop_open:
 		_shop_input()
+	elif _tunnel_open:
+		_tunnel_input()
 	elif not _lines.is_empty():
 		if Input.is_action_just_pressed("action"):
 			_next_line()
 	else:
 		_nearby = _find_nearby()
-		hud.set_prompt("A / Space: talk to %s" % _nearby.info.get("name", _nearby.id) if _nearby else "")
+		var hill := _find_molehill() if not _nearby else -1
+		if _nearby:
+			hud.set_prompt("A / Space: talk to %s" % _nearby.info.get("name", _nearby.id))
+		elif hill >= 0:
+			hud.set_prompt("A / Space: dig into the tunnels")
+		else:
+			hud.set_prompt("")
 		if Input.is_action_just_pressed("action"):
 			if _nearby:
 				_talk_to(_nearby)
+			elif hill >= 0:
+				_dig_down(hill)
 			else:
 				player.jump_requested = true
 
@@ -255,15 +276,115 @@ func _show_shop_item() -> void:
 	var id: String = hat["id"]
 	var owned := id == "" or GameState.owned_hats.has(id) or int(hat.get("price", 0)) == 0
 	var status := "Wearing it!" if id == GameState.equipped_hat else ("You own this one" if owned else "%d coins" % int(hat["price"]))
-	hud.show_shop("Hatty's Hats  -  you have %d coins" % GameState.coins, str(hat["name"]), status)
+	hud.show_picker("Hatty's Hats  -  you have %d coins" % GameState.coins, str(hat["name"]), status,
+		"Left/Right: look   A: buy or wear   B: leave")
 	_wear(id)  # try it on
 
 
 func _close_shop() -> void:
 	_shop_open = false
 	player.frozen = false
-	hud.hide_shop()
+	hud.hide_picker()
 	_wear(GameState.equipped_hat)
+
+
+# --- Digging ----------------------------------------------------------------
+# Every molehill connects to every other one. Dig into one, pick where to go,
+# and pop out over there.
+
+func _find_molehill() -> int:
+	for i in molehills.size():
+		var p: Vector3 = molehills[i].position
+		if Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length() < DIG_RANGE:
+			return i
+	return -1
+
+
+func _dig_down(from: int) -> void:
+	_busy = true
+	player.frozen = true
+	hud.set_prompt("")
+	player.face(molehills[from].position)
+	_dirt_burst(molehills[from].position)
+	var sink := create_tween()
+	sink.tween_property(player.model, "position:y", -0.9, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	await sink.finished
+	_busy = false
+	if molehills.size() < 2:
+		_pop_up()
+		return
+	_tunnel_open = true
+	_tunnel_from = from
+	_tunnel_index = posmod(from + 1, molehills.size())
+	_show_tunnel_choice()
+
+
+func _tunnel_input() -> void:
+	var step := 0
+	if Input.is_action_just_pressed("move_left"):
+		step = -1
+	elif Input.is_action_just_pressed("move_right"):
+		step = 1
+	if step != 0:
+		_tunnel_index = posmod(_tunnel_index + step, molehills.size())
+		if _tunnel_index == _tunnel_from:
+			_tunnel_index = posmod(_tunnel_index + step, molehills.size())
+		_show_tunnel_choice()
+	elif Input.is_action_just_pressed("action"):
+		_travel_to(_tunnel_index)
+	elif Input.is_action_just_pressed("back"):
+		_tunnel_open = false
+		hud.hide_picker()
+		_pop_up()
+
+
+func _show_tunnel_choice() -> void:
+	hud.show_picker("Where should Mr. Mole dig to?", str(molehills[_tunnel_index].name), "",
+		"Left/Right: choose   A: dig there   B: stay here")
+
+
+func _travel_to(index: int) -> void:
+	_tunnel_open = false
+	_busy = true
+	hud.hide_picker()
+	await hud.fade(1.0, 0.35)
+	var exit_point: Vector3 = molehills[index]["position"]
+	player.global_position = exit_point + Vector3(0, 0.6, 0)
+	player.velocity = Vector3.ZERO
+	await get_tree().create_timer(0.25).timeout
+	await hud.fade(0.0, 0.35)
+	_pop_up()
+
+
+func _pop_up() -> void:
+	_busy = true
+	_dirt_burst(player.global_position)
+	var rise := create_tween()
+	rise.tween_property(player.model, "position:y", 0.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await rise.finished
+	player.frozen = false
+	_busy = false
+
+
+func _dirt_burst(at: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	var clod := BoxMesh.new()
+	clod.size = Vector3.ONE * 0.09
+	p.mesh = clod
+	p.material_override = _material(Color(0.42, 0.3, 0.2))
+	p.amount = 28
+	p.lifetime = 0.9
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.direction = Vector3.UP
+	p.spread = 45.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 4.5
+	p.gravity = Vector3(0, -12, 0)
+	p.position = Vector3(at.x, 0.45, at.z)
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(1.5).timeout.connect(p.queue_free)
 
 
 # --- Loading creatures ------------------------------------------------------
@@ -394,8 +515,15 @@ func _build_world() -> void:
 	for s: Array in world.get("stumps", []):
 		_block(_ground(s) + Vector3(0, 0.3, 0), Vector3(0.9, 0.6, 0.9), Color(0.5, 0.35, 0.2), true)
 
-	for m: Array in world.get("molehills", []):
-		var pos := _ground(m)
+	for m: Variant in world.get("molehills", []):
+		var hill := {"name": "Molehill %d" % (molehills.size() + 1), "position": Vector3.ZERO}
+		if m is Dictionary:
+			hill.name = str(m.get("name", hill.name))
+			hill.position = _ground(m.get("at", [0, 0]))
+		else:
+			hill.position = _ground(m)
+		molehills.append(hill)
+		var pos: Vector3 = hill.position
 		_block(pos + Vector3(0, 0.12, 0), Vector3(1.4, 0.24, 1.4), Color(0.42, 0.3, 0.2), true)
 		_block(pos + Vector3(0, 0.3, 0), Vector3(0.9, 0.16, 0.9), Color(0.46, 0.33, 0.22), true)
 		_block(pos + Vector3(0, 0.385, 0), Vector3(0.45, 0.02, 0.45), Color(0.08, 0.05, 0.03), false)

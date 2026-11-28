@@ -19,9 +19,20 @@ item is a Minecraft Bedrock-style model, so you can make your own in
 |---|---|---|
 | Walk | WASD / arrow keys | Left stick / d-pad |
 | Turn camera | Q / E, or drag with the mouse | Right stick / shoulder buttons |
-| Talk, or jump if nobody's around | Space / Enter | A |
-| Leave the shop | Esc | B |
+| Talk, dig into a molehill, or jump | Space / Enter | A |
+| Leave the shop / stay put | Esc | B |
 | Start over (erase save) | F9 | |
+
+On an iPad without a controller, touch the screen and on-screen controls appear: a thumbstick
+wherever your left thumb lands, A and B buttons on the right, and drag anywhere else on the right
+to turn the camera.
+
+**Tunnels:** every molehill connects to every other one. Walk up to one, press A to dig in, pick
+where to go, and Mr. Mole pops out over there. Add more in `data/world.json`:
+
+```json
+"molehills": [{ "name": "Home", "at": [1, 7] }, { "name": "Frog Pond", "at": [5, 13] }]
+```
 
 ## How it's put together
 

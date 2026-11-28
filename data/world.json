@@ -8,7 +8,13 @@
     [16, 3], [4, -16], [-4, 17], [6, 17]
   ],
   "stumps": [[-12, 8]],
-  "molehills": [[1, 7], [-3, 6], [4, 0]],
+  "molehills": [
+    { "name": "Home", "at": [1, 7] },
+    { "name": "Hat Shop", "at": [-3, -6] },
+    { "name": "Granny's Woods", "at": [12, -3] },
+    { "name": "Frog Pond", "at": [5, 13] },
+    { "name": "Owl's Stump", "at": [-9, 12] }
+  ],
   "pond": { "center": [10, 9], "size": [7, 5] },
   "stall": { "position": [-6, -3] },
   "flowers": 90,

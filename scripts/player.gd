@@ -53,9 +53,13 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Drag with the mouse/trackpad to look around.
 	if event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
-		var motion: Vector2 = (event as InputEventMouseMotion).relative
-		_camera_yaw -= motion.x * 0.008
-		_camera_pitch = clampf(_camera_pitch - motion.y * 0.005, -1.1, -0.05)
+		turn_camera((event as InputEventMouseMotion).relative)
+
+
+## Orbit the camera by a drag distance in pixels (mouse or touch).
+func turn_camera(drag: Vector2) -> void:
+	_camera_yaw -= drag.x * 0.008
+	_camera_pitch = clampf(_camera_pitch - drag.y * 0.005, -1.1, -0.05)
 
 
 func _physics_process(delta: float) -> void:

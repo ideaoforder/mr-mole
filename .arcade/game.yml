@@ -1,0 +1,8 @@
+# Arcade menu metadata (see ideaoforder/arcade). Cover: .arcade/cover.png
+title: Mr. Mole
+tagline: Help the villagers, earn coins, buy hats. No fighting.
+players: 1
+online: false
+controls: [gamepad, keyboard, touch]
+color: "#7cc36a"
+tags: [cozy, 3D]

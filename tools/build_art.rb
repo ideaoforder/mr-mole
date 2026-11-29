@@ -517,6 +517,180 @@ model "sunny_squirrel", "creatures/sunny_squirrel", "l" => "#f0b070" do
   end
 end
 
+# --- The Ocean -------------------------------------------------------------------
+
+model "clawdia_crab", "creatures/clawdia_crab", "w" => "#ffffff" do
+  red = "#e0503a"
+  bone "body", [0, 3, 0] do
+    cube [-5, 1, -3], [10, 4, 6], red, faces: { up: "#ea6a50" }
+  end
+  bone "eyes", [0, 5, -2], parent: "body" do
+    cube [-3, 5, -2], [1, 3, 1], red, decals: { north: ["k", ".", "."] }
+    cube [2, 5, -2], [1, 3, 1], red, decals: { north: ["k", ".", "."] }
+  end
+  bone "hat", [0, 5, 0], parent: "body" do
+    cube [-2, 5, -1], [4, 1, 3], "#2b3a67"
+    cube [-3, 5, -3], [6, 1, 2], "#2b3a67", decals: { up: ["..yy..", "......"] }
+  end
+  bone "leftArm", [5, 3, -2], parent: "body" do
+    cube [5, 2, -6], [3, 3, 4], red, decals: { north: ["w.w", "...", "..."] }
+  end
+  bone "rightArm", [-5, 3, -2], parent: "body" do
+    cube [-8, 2, -6], [3, 3, 4], red, decals: { north: ["w.w", "...", "..."] }
+  end
+  bone "leg0", [-5, 1, 2], parent: "body" do
+    cube [-7, 0, 1], [2, 1, 1], red
+  end
+  bone "leg1", [5, 1, 2], parent: "body" do
+    cube [5, 0, 1], [2, 1, 1], red
+  end
+  bone "leg2", [-5, 1, 0], parent: "body" do
+    cube [-7, 0, -1], [2, 1, 1], red
+  end
+  bone "leg3", [5, 1, 0], parent: "body" do
+    cube [5, 0, -1], [2, 1, 1], red
+  end
+end
+
+model "shelly_turtle", "creatures/shelly_turtle", "s" => "#8fbf5a", "p" => "#f2a7b0" do
+  skin = "#7cc36a"
+  bone "body", [0, 3, 0] do
+    cube [-5, 2, -5], [10, 4, 10], "#3f7a3a",
+         decals: { up: ["..........", ".ssss.sss.", ".s..s.s.s.", ".ssss.sss.", "..........",
+                        ".sss.ssss.", ".s.s.s..s.", ".sss.ssss.", "..........", ".........."] }
+    cube [-4, 1, -4], [8, 1, 8], "#e8d8a0"
+  end
+  bone "head", [0, 4, -5], parent: "body" do
+    cube [-2, 2, -9], [4, 4, 4], skin, decals: { north: ["....", "k..k", "p..p", ".kk."] }
+  end
+  bone "leg0", [-4, 2, 4], parent: "body" do
+    cube [-6, 0, 3], [2, 2, 3], skin
+  end
+  bone "leg1", [4, 2, 4], parent: "body" do
+    cube [4, 0, 3], [2, 2, 3], skin
+  end
+  bone "leg2", [-4, 2, -4], parent: "body" do
+    cube [-6, 0, -5], [2, 2, 3], skin
+  end
+  bone "leg3", [4, 2, -4], parent: "body" do
+    cube [4, 0, -5], [2, 2, 3], skin
+  end
+end
+
+model "bubbles_fish", "creatures/bubbles_fish", "s" => "#ffd23a" do
+  orange = "#ff8a2a"
+  bone "body", [0, 4, 0] do
+    cube [-2, 1, -5], [4, 6, 9], orange,
+         decals: { east: ["..s......", "..s......", "..s......", "..s......", "..s......", "..s......"],
+                   west: ["......s..", "......s..", "......s..", "......s..", "......s..", "......s.."],
+                   north: ["....", "k..k", "....", ".kk.", "....", "...."] }
+  end
+  bone "tail", [0, 4, 4], parent: "body" do
+    cube [-1, 2, 4], [2, 4, 3], "#ffb04a"
+  end
+  bone "fin", [0, 7, 0], parent: "body" do
+    cube [-1, 7, -2], [2, 2, 4], "#ffb04a"
+  end
+end
+
+# --- The Savanna ------------------------------------------------------------------
+
+model "captain_polly", "creatures/captain_polly", "y" => "#f5c542", "b" => "#3a6fd8" do
+  red = "#e03a3a"
+  bone "body", [0, 6, 0] do
+    cube [-3, 3, -2], [6, 8, 5], red
+  end
+  bone "coat", [0, 6, -2], parent: "body" do
+    cube [-3, 3, -3], [6, 5, 1], "#2b3a67", decals: { north: ["..y...", "......", "..y...", "......", "..y..."] }
+  end
+  bone "head", [0, 11, 0], parent: "body" do
+    cube [-3, 11, -3], [6, 5, 5], red, decals: { north: ["......", "wk..kw", "......", "......", "......"] }
+  end
+  bone "beak", [0, 12, -3], parent: "head" do
+    cube [-1, 11, -5], [2, 3, 2], "#f5c542", decals: { north: ["..", "..", "kk"] }
+  end
+  bone "captainHat", [0, 16, 0], parent: "head" do
+    cube [-4, 16, -4], [8, 1, 7], "#1e2a4a"
+    cube [-3, 17, -3], [6, 2, 5], "#1e2a4a", decals: { north: ["..yy..", "......"] }
+  end
+  bone "leftWing", [3, 10, 0], parent: "body" do
+    cube [3, 4, -1], [1, 6, 4], "#3a6fd8"
+  end
+  bone "rightWing", [-3, 10, 0], parent: "body" do
+    cube [-4, 4, -1], [1, 6, 4], "#3a6fd8"
+  end
+  bone "tail", [0, 4, 3], parent: "body" do
+    cube [-1, 1, 3], [2, 4, 3], "#3ad86a"
+  end
+  bone "leftLeg", [1, 3, 0], parent: "body" do
+    cube [1, 0, -1], [1, 3, 2], "#6b6b6b"
+  end
+  bone "rightLeg", [-1, 3, 0], parent: "body" do
+    cube [-2, 0, -1], [1, 3, 2], "#6b6b6b"
+  end
+end
+
+model "zuri_zebra", "creatures/zuri_zebra", "s" => "#1a1a1a", "p" => "#f2a7b0" do
+  white = "#f4f4f0"
+  stripes_long = ["s.s..s.s..s.", "s.s..s.s..s.", ".s.s..s.s..s", ".s.s..s.s..s", "s.s..s.s..s.", "s.s..s.s..s."]
+  bone "body", [0, 9, 0] do
+    cube [-3, 7, -6], [6, 6, 12], white, decals: { east: stripes_long, west: stripes_long }
+  end
+  bone "neck", [0, 12, -6], parent: "body" do
+    cube [-2, 11, -9], [4, 6, 3], white, decals: { east: ["s.s", "...", "s.s", "...", "s.s", "..."], west: ["s.s", "...", "s.s", "...", "s.s", "..."] }
+  end
+  bone "head", [0, 17, -8], parent: "neck" do
+    cube [-2, 14, -14], [4, 4, 6], white, decals: { north: ["....", "....", "kssk", "ssss"] }
+    cube [-1, 18, -8], [2, 2, 4], "#1a1a1a"
+  end
+  bone "leg0", [-2, 7, 4], parent: "body" do
+    cube [-3, 0, 3], [2, 7, 2], white, decals: { north: ["..", "ss", "..", "ss", "..", "..", "ss"] }
+  end
+  bone "leg1", [2, 7, 4], parent: "body" do
+    cube [1, 0, 3], [2, 7, 2], white, decals: { north: ["..", "ss", "..", "ss", "..", "..", "ss"] }
+  end
+  bone "leg2", [-2, 7, -4], parent: "body" do
+    cube [-3, 0, -5], [2, 7, 2], white, decals: { north: ["..", "ss", "..", "ss", "..", "..", "ss"] }
+  end
+  bone "leg3", [2, 7, -4], parent: "body" do
+    cube [1, 0, -5], [2, 7, 2], white, decals: { north: ["..", "ss", "..", "ss", "..", "..", "ss"] }
+  end
+  bone "tail", [0, 12, 6], parent: "body" do
+    cube [-1, 8, 6], [1, 4, 1], "#1a1a1a"
+  end
+end
+
+model "gigi_giraffe", "creatures/gigi_giraffe", "s" => "#a8642a" do
+  gold = "#f0c050"
+  spots = ["s..s..s..s..", "..s..s..s..s", "s..s..s..s..", "..s..s..s..s", "s..s..s..s.."]
+  bone "body", [0, 13, 0] do
+    cube [-3, 11, -6], [6, 5, 12], gold, decals: { east: spots, west: spots, up: ["s..s..", "..s..s"] * 6 }
+  end
+  bone "neck", [0, 16, -5], parent: "body" do
+    cube [-1, 16, -7], [3, 14, 3], gold, decals: { east: ["s..", "..s", "...", "s..", "..s", "...", "s..", "..s", "...", "s..", "..s", "...", "s..", "..s"] }
+  end
+  bone "head", [0, 30, -6], parent: "neck" do
+    cube [-2, 28, -12], [5, 4, 6], gold, decals: { north: [".....", "k...k", ".....", ".ss.."] }
+    cube [-1, 32, -8], [1, 2, 1], "#a8642a"
+    cube [1, 32, -8], [1, 2, 1], "#a8642a"
+  end
+  bone "leg0", [-2, 11, 4], parent: "body" do
+    cube [-3, 0, 3], [2, 11, 2], gold
+  end
+  bone "leg1", [2, 11, 4], parent: "body" do
+    cube [1, 0, 3], [2, 11, 2], gold
+  end
+  bone "leg2", [-2, 11, -4], parent: "body" do
+    cube [-3, 0, -5], [2, 11, 2], gold
+  end
+  bone "leg3", [2, 11, -4], parent: "body" do
+    cube [1, 0, -5], [2, 11, 2], gold
+  end
+  bone "tail", [0, 15, 6], parent: "body" do
+    cube [0, 10, 6], [1, 5, 1], "#a8642a"
+  end
+end
+
 # --- Hats (built for an 8-wide head, sitting at y = 0) ---------------------
 
 model "miner_helmet", "hats/miner_helmet", "l" => "#fffbd0" do
@@ -600,6 +774,19 @@ model "berry", "items/berry" do
     cube [0, 0, -1], [2, 2, 2], "#3f52c4"
     cube [-1, 2, -1], [2, 2, 2], "#5a6ee6"
     cube [0, 4, -1], [1, 1, 1], "#4caf50"
+  end
+end
+
+model "pearl", "items/pearl" do
+  bone "pearl", [0, 0, 0] do
+    cube [-3, 0, -3], [6, 1, 6], "#c48ab0"
+    cube [-2, 1, -2], [4, 3, 4], "#f6f0ff", faces: { up: "#ffffff" }
+  end
+end
+
+model "stripe", "items/stripe" do
+  bone "stripe", [0, 0, 0] do
+    cube [-1, 0, -1], [2, 8, 2], "#1a1a1a"
   end
 end
 

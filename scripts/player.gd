@@ -2,11 +2,11 @@ class_name Player
 extends CharacterBody3D
 ## Mr. Mole: walking, jumping, and a third-person camera.
 
-const SPEED := 4.5
-const JUMP_VELOCITY := 5.5
-const GRAVITY := 16.0
 const CAMERA_TURN_SPEED := 2.5
 
+var speed := 4.5
+var jump_velocity := 5.5
+var gravity := 16.0
 var model: BedrockModel
 var frozen := false  ## true while talking or shopping
 var jump_requested := false
@@ -68,13 +68,13 @@ func _physics_process(delta: float) -> void:
 		_camera_yaw -= Input.get_axis("camera_left", "camera_right") * CAMERA_TURN_SPEED * delta
 
 	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, _camera_yaw)
-	velocity.x = direction.x * SPEED
-	velocity.z = direction.z * SPEED
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
 	if is_on_floor():
 		if jump_requested:
-			velocity.y = JUMP_VELOCITY
+			velocity.y = jump_velocity
 	else:
-		velocity.y -= GRAVITY * delta
+		velocity.y -= gravity * delta
 	jump_requested = false
 	move_and_slide()
 
@@ -90,6 +90,33 @@ func _physics_process(delta: float) -> void:
 func _process(_delta: float) -> void:
 	_pivot.global_position = global_position + Vector3(0, 0.6, 0)
 	_pivot.rotation = Vector3(_camera_pitch, _camera_yaw, 0)
+
+
+## Under the sea: slower, floatier, and wrapped in a bubble so you can breathe.
+func set_underwater(on: bool) -> void:
+	speed = 3.3 if on else 4.5
+	jump_velocity = 4.0 if on else 5.5
+	gravity = 5.0 if on else 16.0
+	if on and not has_node("Bubble"):
+		var bubble := MeshInstance3D.new()
+		bubble.name = "Bubble"
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.6
+		sphere.height = 1.2
+		bubble.mesh = sphere
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(0.75, 0.92, 1.0, 0.22)
+		m.metallic_specular = 1.0
+		m.roughness = 0.05
+		m.rim_enabled = true
+		m.rim = 1.0
+		bubble.material_override = m
+		bubble.position.y = 0.4
+		add_child(bubble)
+		var wobble := bubble.create_tween().set_loops()
+		wobble.tween_property(bubble, "scale", Vector3(1.05, 0.95, 1.05), 0.8).set_trans(Tween.TRANS_SINE)
+		wobble.tween_property(bubble, "scale", Vector3(0.96, 1.04, 0.96), 0.8).set_trans(Tween.TRANS_SINE)
 
 
 ## Swap in a different character model, keeping which way it faces.

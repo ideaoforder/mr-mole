@@ -1,0 +1,12 @@
+{
+  "name": "Gigi Giraffe",
+  "area": "savanna",
+  "spawn": [-6, -12],
+  "behavior": "wander",
+  "wander_radius": 6,
+  "speed": 1.2,
+  "says": [
+    "I can see the airship from here!",
+    "Up here the air smells like leaves."
+  ]
+}

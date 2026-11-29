@@ -1,0 +1,80 @@
+{
+  "name": "The Savanna",
+  "size": 40,
+  "player_start": [0, 4],
+  "theme": {
+    "ground": "#c9a84a",
+    "ground_variation": 0.15,
+    "border": "#8a6a35",
+    "sky_top": "#5aa0e0",
+    "sky_horizon": "#f5dca0",
+    "tree_style": "acacia",
+    "trunk": "#5a3a22",
+    "leaves": [
+      "#6a8a2a",
+      "#7a9a35",
+      "#5f7f25"
+    ],
+    "pond": "#5a8fa8",
+    "pond_edge": "#8a6a35",
+    "flower_style": "grass",
+    "flower_colors": [
+      "#d8b850",
+      "#b89a40",
+      "#e0c870",
+      "#a8903a"
+    ],
+    "sun": 1.0,
+    "ambient": "#e0d0b0"
+  },
+  "trees": [
+    [-14, -13],
+    [-6, -16],
+    [4, -15],
+    [-16, -2],
+    [-13, 13],
+    [-4, 15],
+    [6, 15],
+    [16, 12],
+    [17, 4],
+    [-9, 4],
+    [4, -6]
+  ],
+  "rocks": [
+    [-3, -9],
+    [8, 7],
+    [-15, 7]
+  ],
+  "pond": {
+    "center": [-8, -7],
+    "size": [6, 5]
+  },
+  "flowers": 120,
+  "airship": {
+    "dock": [12, -2],
+    "height": 9,
+    "loop_radius": 14,
+    "loop_seconds": 45,
+    "deck_coins": 3
+  },
+  "molehills": [
+    {
+      "name": "Savanna Hole",
+      "at": [-5, 7]
+    },
+    {
+      "name": "Watering Hole",
+      "at": [-3, -4]
+    }
+  ],
+  "coins": [
+    [-12, -10],
+    [2, -12],
+    [15, -12],
+    [-16, 10],
+    [-8, 15],
+    [10, 12],
+    [3, 8],
+    [-17, -17]
+  ]
+}

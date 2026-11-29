@@ -1,0 +1,12 @@
+{
+  "name": "Captain Polly",
+  "area": "savanna",
+  "spawn": [9.5, 0.5],
+  "facing": 200,
+  "airship": true,
+  "says": [
+    "Ahoy, {player}! Captain Polly, at your service. Squawk!",
+    "My airship flies all the way around the savanna and back.",
+    "All aboard! There might even be coins on deck."
+  ]
+}

@@ -19,6 +19,8 @@ const DEFAULT_THEME := {
 	"pond": "#4d99e6",
 	"pond_edge": "#80735a",
 	"flower_colors": ["#ffd933", "#ff80b3", "#b399ff", "#ffffff"],
+	"flower_style": "flower",
+	"underwater": false,
 	"weather": "",
 	"fog": 0.0,
 	"fog_color": "#c7e6ff",
@@ -142,6 +144,10 @@ func _build_trees() -> void:
 				_pine(pos, vary, leaf)
 			"lollipop":
 				_lollipop(pos, vary, leaf)
+			"kelp":
+				_kelp(pos, vary, leaf)
+			"acacia":
+				_acacia(pos, vary, leaf)
 			_:
 				_round_tree(pos, vary, leaf)
 	for m: Array in area.get("giant_mushrooms", []):
@@ -177,6 +183,27 @@ func _lollipop(pos: Vector3, vary: float, leaf: Color) -> void:
 	block(top, Vector3(1.8, 2.4, 1.8), leaf.lightened(0.06), false)
 	block(top, Vector3(3.2, 1.0, 1.8), leaf.darkened(0.05), false)
 	block(top, Vector3(1.8, 1.0, 3.2), leaf.darkened(0.05), false)
+
+
+## Wavy stacks of seaweed swaying up from the sea floor.
+func _kelp(pos: Vector3, vary: float, leaf: Color) -> void:
+	var tall := 6 + int(vary * 5.0)
+	for i in tall:
+		var sway := sin(i * 0.9 + vary * 6.0) * 0.18
+		var col := leaf if i % 2 == 0 else leaf.lightened(0.08)
+		block(pos + Vector3(sway, i * 0.55 + 0.27, sway * 0.5), Vector3(0.35, 0.55, 0.12), col, false)
+		if i % 3 == 1:
+			block(pos + Vector3(sway + 0.25, i * 0.55 + 0.3, 0), Vector3(0.35, 0.2, 0.1), col.lightened(0.1), false)
+	_collider(pos + Vector3(0, 0.5, 0), Vector3(0.3, 1.0, 0.3))
+
+
+## Savanna trees: a thin trunk with a wide flat top.
+func _acacia(pos: Vector3, vary: float, leaf: Color) -> void:
+	var tall := 2.4 + vary * 1.2
+	block(pos + Vector3(0, tall / 2, 0), Vector3(0.35, tall, 0.35), _c("trunk"), true)
+	block(pos + Vector3(0.4, tall + 0.1, 0), Vector3(0.25, 0.6, 0.25), _c("trunk"), false)
+	block(pos + Vector3(0, tall + 0.45, 0), Vector3(4.2, 0.35, 3.2), leaf, false)
+	block(pos + Vector3(0.3, tall + 0.75, 0.2), Vector3(2.8, 0.3, 2.2), leaf.lightened(0.07), false)
 
 
 func _giant_mushroom(pos: Vector3, vary: float) -> void:
@@ -223,6 +250,19 @@ func _build_props() -> void:
 	for s: Array in area.get("snowmen", []):
 		_snowman(ground_point(s))
 
+	var coral_colors := [Color(1.0, 0.45, 0.55), Color(1.0, 0.6, 0.25), Color(0.65, 0.45, 0.95), Color(0.3, 0.85, 0.8)]
+	var coral: Array = area.get("coral", [])
+	for i in coral.size():
+		_coral(ground_point(coral[i]), coral_colors[i % coral_colors.size()])
+
+	var wreck: Array = area.get("shipwreck", [])
+	if wreck.size() >= 2:
+		_shipwreck(ground_point(wreck))
+
+	var airship: Dictionary = area.get("airship", {})
+	if not airship.is_empty():
+		_dock_tower(ground_point(airship["dock"]), float(airship.get("height", 9)))
+
 	for m: Variant in area.get("molehills", []):
 		var hill := {"name": "Molehill %d" % (molehills.size() + 1), "position": Vector3.ZERO}
 		if m is Dictionary:
@@ -254,8 +294,66 @@ func _build_props() -> void:
 	var colors: Array = theme.flower_colors
 	for i in int(area.get("flowers", 0)):
 		var pos := Vector3(rng.randf_range(-half + 1, half - 1), 0, rng.randf_range(-half + 1, half - 1))
-		block(pos + Vector3(0, 0.1, 0), Vector3(0.05, 0.2, 0.05), Color(0.2, 0.5, 0.2), false)
-		block(pos + Vector3(0, 0.22, 0), Vector3(0.16, 0.08, 0.16), Color.html(str(colors[i % colors.size()])), false)
+		var col := Color.html(str(colors[i % colors.size()]))
+		match str(theme.flower_style):
+			"shell":
+				block(pos + Vector3(0, 0.04, 0), Vector3(0.22, 0.08, 0.16), col, false)
+			"grass":
+				for g in 3:
+					block(pos + Vector3(g * 0.08 - 0.08, 0.25 + g * 0.05, 0), Vector3(0.05, 0.5 + g * 0.1, 0.05), col, false)
+			_:
+				block(pos + Vector3(0, 0.1, 0), Vector3(0.05, 0.2, 0.05), Color(0.2, 0.5, 0.2), false)
+				block(pos + Vector3(0, 0.22, 0), Vector3(0.16, 0.08, 0.16), col, false)
+
+
+func _coral(pos: Vector3, col: Color) -> void:
+	block(pos + Vector3(0, 0.3, 0), Vector3(0.5, 0.6, 0.5), col, true)
+	block(pos + Vector3(0.3, 0.7, 0), Vector3(0.2, 0.8, 0.2), col.lightened(0.1), false)
+	block(pos + Vector3(-0.25, 0.6, 0.15), Vector3(0.2, 0.6, 0.2), col.darkened(0.1), false)
+	block(pos + Vector3(0.05, 0.9, -0.2), Vector3(0.18, 0.7, 0.18), col, false)
+	block(pos + Vector3(0.3, 1.15, 0), Vector3(0.3, 0.12, 0.3), col.lightened(0.2), false)
+
+
+## A sunken ship on its side, half buried in sand.
+func _shipwreck(pos: Vector3) -> void:
+	var wood := Color(0.4, 0.28, 0.18)
+	var hull := Node3D.new()
+	hull.position = pos
+	hull.rotation_degrees = Vector3(0, 25, 12)
+	add_child(hull)
+	for part: Array in [
+		[Vector3(0, 0.6, 0), Vector3(6.5, 1.2, 2.6), wood],
+		[Vector3(0, 1.3, 0), Vector3(5.5, 0.3, 2.2), wood.lightened(0.1)],
+		[Vector3(3.6, 0.8, 0), Vector3(1.0, 1.0, 1.6), wood.darkened(0.1)],
+		[Vector3(-0.5, 3.0, 0), Vector3(0.3, 3.6, 0.3), wood.darkened(0.15)],
+		[Vector3(-0.5, 3.6, 0), Vector3(0.15, 0.15, 2.2), wood.darkened(0.15)],
+		[Vector3(-0.2, 3.2, 0.5), Vector3(0.05, 1.4, 1.2), Color(0.85, 0.82, 0.72)],
+		[Vector3(-1.8, 0.9, 1.31), Vector3(0.5, 0.5, 0.05), Color(0.1, 0.1, 0.12)],
+		[Vector3(0.6, 0.9, 1.31), Vector3(0.5, 0.5, 0.05), Color(0.1, 0.1, 0.12)],
+	]:
+		var mi := _box(part[1], part[2])
+		mi.position = part[0]
+		hull.add_child(mi)
+	var hull_body := _collider(pos + Vector3(0, 0.6, 0), Vector3(6.0, 1.2, 2.6))
+	hull_body.rotation_degrees.y = 25
+	# a treasure chest spilled out the side
+	block(pos + Vector3(1.5, 0.25, 2.4), Vector3(0.8, 0.5, 0.55), Color(0.55, 0.35, 0.15), true)
+	block(pos + Vector3(1.5, 0.53, 2.4), Vector3(0.82, 0.08, 0.57), Color(0.95, 0.78, 0.25), false)
+
+
+## A wooden tower with a ladder, where the airship ties up.
+func _dock_tower(pos: Vector3, height: float) -> void:
+	var wood := Color(0.55, 0.38, 0.22)
+	for corner in [Vector3(-0.8, 0, -0.8), Vector3(0.8, 0, -0.8), Vector3(-0.8, 0, 0.8), Vector3(0.8, 0, 0.8)]:
+		block(pos + corner + Vector3(0, height / 2, 0), Vector3(0.25, height, 0.25), wood, true)
+	for y in range(1, int(height), 2):
+		block(pos + Vector3(0, y, -0.8), Vector3(1.8, 0.12, 0.12), wood.darkened(0.1), false)
+		block(pos + Vector3(0, y, 0.8), Vector3(1.8, 0.12, 0.12), wood.darkened(0.1), false)
+	for y in range(1, int(height) * 2):
+		block(pos + Vector3(-1.0, y * 0.5, 0), Vector3(0.08, 0.06, 1.0), wood.lightened(0.15), false)  # ladder rungs
+	block(pos + Vector3(0, height, 0), Vector3(2.4, 0.2, 2.4), wood.lightened(0.05), true)
+	block(pos + Vector3(0, height + 1.4, 0), Vector3(0.1, 2.6, 0.1), wood.darkened(0.2), false)
+	block(pos + Vector3(0.45, height + 2.4, 0), Vector3(0.8, 0.5, 0.05), Color(0.9, 0.3, 0.3), false)  # flag
 
 
 func _snowman(pos: Vector3) -> void:
@@ -279,6 +377,10 @@ func _build_weather() -> void:
 			_weather = _particles(500, 7.0, Vector3(16, 0.5, 16), 7.0, Color(1, 1, 1), 0.07)
 			_weather.gravity = Vector3(0, -1.2, 0)
 			_weather.initial_velocity_max = 0.4
+		"bubbles":
+			_weather = _particles(160, 6.0, Vector3(14, 0.3, 14), 0.2, Color(0.85, 0.95, 1.0), 0.09)
+			_weather.gravity = Vector3(0, 1.2, 0)
+			_weather.initial_velocity_max = 0.3
 		"fireflies":
 			_weather = _particles(70, 5.0, Vector3(14, 1.2, 14), 1.4, Color(1.0, 0.95, 0.45), 0.06)
 			_weather.gravity = Vector3.ZERO

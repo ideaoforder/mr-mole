@@ -1,0 +1,36 @@
+{
+  "name": "Zuri Zebra",
+  "area": "savanna",
+  "spawn": [-1, 1],
+  "facing": 150,
+  "says": [
+    "What a sunny day!"
+  ],
+  "quest": {
+    "type": "collect",
+    "item": "stripe",
+    "count": 4,
+    "spots": [
+      [-14, -6],
+      [7, -11],
+      [14, 8],
+      [-10, 11]
+    ],
+    "reward": 6,
+    "intro": [
+      "Oh no, oh no, {player}!",
+      "I rolled down a hill and my stripes fell off!",
+      "Can you find my 4 stripes? I feel so plain!"
+    ],
+    "waiting": [
+      "Still missing some stripes. They're black and skinny!"
+    ],
+    "done": [
+      "My stripes! I'm a zebra again!",
+      "Thank you, {player}. Here are 6 coins."
+    ],
+    "after": [
+      "Do my stripes look straight? Be honest."
+    ]
+  }
+}

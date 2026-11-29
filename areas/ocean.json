@@ -1,0 +1,92 @@
+{
+  "name": "The Ocean",
+  "size": 40,
+  "player_start": [0, 4],
+  "theme": {
+    "ground": "#d8c48c",
+    "ground_variation": 0.1,
+    "border": "#3f5f6e",
+    "sky_top": "#0c3f6e",
+    "sky_horizon": "#2a86ad",
+    "tree_style": "kelp",
+    "leaves": [
+      "#2f7a45",
+      "#4a8a35",
+      "#5f8f2a"
+    ],
+    "pond": "#2a86ad",
+    "pond_edge": "#c9b47a",
+    "flower_style": "shell",
+    "flower_colors": [
+      "#f7d6dc",
+      "#fff4e0",
+      "#f2b38a",
+      "#e0c8f0"
+    ],
+    "weather": "bubbles",
+    "underwater": true,
+    "fog": 0.02,
+    "fog_color": "#1f6f8f",
+    "sun": 0.6,
+    "ambient": "#86c0d8"
+  },
+  "trees": [
+    [-14, -12],
+    [-12, -15],
+    [-16, -6],
+    [-9, -16],
+    [14, 12],
+    [16, 8],
+    [12, 16],
+    [-15, 10],
+    [-12, 14],
+    [-17, 16],
+    [16, -3],
+    [17, -14],
+    [3, -16],
+    [-3, 16],
+    [8, 13],
+    [-6, -4],
+    [6, 3],
+    [-2, -12]
+  ],
+  "coral": [
+    [-4, -7],
+    [-8, 2],
+    [5, 9],
+    [11, -2],
+    [-10, -9],
+    [2, 13],
+    [13, 5],
+    [-13, 4],
+    [9, -14],
+    [-5, 11]
+  ],
+  "rocks": [
+    [-11, -2],
+    [7, -13],
+    [15, 13]
+  ],
+  "shipwreck": [9, -7],
+  "flowers": 60,
+  "molehills": [
+    {
+      "name": "Sandy Burrow",
+      "at": [0, 7]
+    },
+    {
+      "name": "Shipwreck Cove",
+      "at": [3, -9]
+    }
+  ],
+  "coins": [
+    [-7, -12],
+    [13, -9],
+    [-14, 1],
+    [4, 15],
+    [-9, 14],
+    [16, 1],
+    [0, -3],
+    [11, 10]
+  ]
+}

@@ -24,6 +24,7 @@ var area := {}  ## this area's areas/<id>.json
 ## Every molehill in every area, this area's first: {area, area_name, name, position}.
 ## Dig into one, pop out of another - even in a different kingdom.
 var tunnels: Array[Dictionary] = []
+var airship: Airship  ## only in areas that have one
 
 var _lines: Array = []
 var _speaker: Creature
@@ -57,6 +58,8 @@ func _ready() -> void:
 	player.position = _ground(area.get("player_start", [0, 0]))
 	add_child(player)
 	_wear(GameState.equipped_hat)
+	player.set_underwater(bool(world.theme.underwater))
+	_build_airship()
 
 	_load_creatures()
 	_spawn_coins()
@@ -98,8 +101,11 @@ func _process(_delta: float) -> void:
 	else:
 		_nearby = _find_nearby()
 		var hill := _find_molehill() if not _nearby else -1
+		var can_climb_down := airship != null and not airship.flying and airship.is_on_board(player.global_position)
 		if _nearby:
 			hud.set_prompt("A / Space: talk to %s" % _nearby.info.get("name", _nearby.id))
+		elif can_climb_down:
+			hud.set_prompt("A / Space: climb down the ladder")
 		elif hill >= 0:
 			hud.set_prompt("A / Space: dig into the tunnels")
 		else:
@@ -107,6 +113,8 @@ func _process(_delta: float) -> void:
 		if Input.is_action_just_pressed("action"):
 			if _nearby:
 				_talk_to(_nearby)
+			elif can_climb_down:
+				_climb_down()
 			elif hill >= 0:
 				_dig_down(hill)
 			else:
@@ -125,7 +133,7 @@ func _talk_to(c: Creature) -> void:
 
 	var q: Dictionary = c.info.get("quest", {})
 	if q.is_empty():
-		_say(c, c.chatter(), _open_shop if c.info.get("shop", false) else Callable())
+		_say(c, c.chatter(), _after_chat(c))
 		return
 	match GameState.quest_state(c.id):
 		"new":
@@ -136,7 +144,16 @@ func _talk_to(c: Creature) -> void:
 			else:
 				_say(c, q.get("waiting", ["Still looking?"]))
 		_:
-			_say(c, q.get("after", c.chatter()), _open_shop if c.info.get("shop", false) else Callable())
+			_say(c, q.get("after", c.chatter()), _after_chat(c))
+
+
+## What happens after chatting: Hatty opens her shop, the captain offers a ride...
+func _after_chat(c: Creature) -> Callable:
+	if c.info.get("shop", false):
+		return _open_shop
+	if c.info.get("airship", false) and airship:
+		return _board_airship
+	return Callable()
 
 
 func _start_quest(id: String) -> void:
@@ -467,6 +484,67 @@ func _dirt_burst(at: Vector3) -> void:
 	get_tree().create_timer(1.5).timeout.connect(p.queue_free)
 
 
+# --- Airship ----------------------------------------------------------------
+
+func _build_airship() -> void:
+	var data: Dictionary = area.get("airship", {})
+	if data.is_empty():
+		return
+	airship = Airship.new()
+	airship.name = "Airship"
+	add_child(airship)
+	airship.setup(_ground(data["dock"]), float(data.get("height", 9)),
+		float(data.get("loop_radius", 14)), float(data.get("loop_seconds", 45)))
+	airship.landed.connect(func() -> void:
+		if airship.is_on_board(player.global_position):
+			hud.toast("We're back! Press A to climb down."))
+	# Coins that can only be grabbed from the deck.
+	for i in int(data.get("deck_coins", 0)):
+		var key := "coin:%s:sky:%d" % [GameState.area, i]
+		if GameState.is_picked(key):
+			continue
+		var pickup := Pickup.new()
+		pickup.setup(BedrockModel.from_folder("res://items/coin"), key, "coin", 1.0)
+		pickup.position = Vector3(1.8 - i * 1.4, 0.3, 0.9 if i % 2 == 0 else -0.9)
+		pickup.collected.connect(func(p: Pickup) -> void:
+			GameState.mark_picked(p.key)
+			GameState.add_coins(1)
+			hud.toast("+1 sky coin!"))
+		airship.add_child(pickup)
+
+
+func _board_airship() -> void:
+	if airship.flying:
+		hud.toast("The airship is already flying!")
+		return
+	_busy = true
+	player.frozen = true
+	await hud.fade(1.0, 0.35)
+	player.global_position = airship.deck_point()
+	player.velocity = Vector3.ZERO
+	await get_tree().create_timer(0.2).timeout
+	await hud.fade(0.0, 0.35)
+	player.frozen = false
+	_busy = false
+	hud.toast("All aboard! Up, up and away!")
+	await get_tree().create_timer(1.5).timeout
+	airship.depart()
+
+
+func _climb_down() -> void:
+	_busy = true
+	player.frozen = true
+	await hud.fade(1.0, 0.35)
+	var dock := _ground(area["airship"]["dock"])
+	var inward := Vector3(-dock.x, 0, -dock.z).normalized()
+	player.global_position = dock + inward * 2.0 + Vector3(0, 0.5, 0)
+	player.velocity = Vector3.ZERO
+	await get_tree().create_timer(0.2).timeout
+	await hud.fade(0.0, 0.35)
+	player.frozen = false
+	_busy = false
+
+
 # --- Menu -------------------------------------------------------------------
 
 func _open_menu() -> void:
@@ -596,7 +674,7 @@ func _find_nearby() -> Creature:
 	var best_d := TALK_RANGE
 	for c: Creature in creatures.values():
 		var d := Vector2(c.global_position.x - player.global_position.x, c.global_position.z - player.global_position.z).length()
-		if d < best_d:
+		if d < best_d and absf(c.global_position.y - player.global_position.y) < 2.5:
 			best_d = d
 			best = c
 	return best

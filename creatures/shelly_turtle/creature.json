@@ -1,0 +1,30 @@
+{
+  "name": "Shelly Turtle",
+  "area": "ocean",
+  "spawn": [7, -3],
+  "facing": 220,
+  "says": [
+    "Slow and steady. That's my motto."
+  ],
+  "quest": {
+    "type": "deliver",
+    "item": "message in a bottle",
+    "to": "sparkle_snail",
+    "reward": 5,
+    "intro": [
+      "Hello, {player}. I have a pen pal in the Grassy Meadow.",
+      "Sparkle the Snail! We both like going slow.",
+      "Could you take my message in a bottle to Sparkle?"
+    ],
+    "waiting": [
+      "Sparkle the Snail lives in the Grassy Meadow. Slowly."
+    ],
+    "delivered": [
+      "A message in a bottle? From Shelly?!",
+      "She says hi! Here, she wanted you to have these 5 coins."
+    ],
+    "after": [
+      "Sparkle wrote back already. Well. She started to."
+    ]
+  }
+}

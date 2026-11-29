@@ -1,0 +1,35 @@
+{
+  "name": "Captain Clawdia",
+  "area": "ocean",
+  "spawn": [-2, 1],
+  "facing": 170,
+  "says": [
+    "Pinch pinch! Welcome to the bottom of the sea."
+  ],
+  "quest": {
+    "type": "collect",
+    "item": "pearl",
+    "count": 3,
+    "spots": [
+      [-15, -15],
+      [14, -15],
+      [-12, 8]
+    ],
+    "reward": 7,
+    "intro": [
+      "Ahoy there, {player}! Nice bubble!",
+      "A big wave knocked my pearl collection all over the sea floor.",
+      "Find my 3 pearls and I'll pay you in coins!"
+    ],
+    "waiting": [
+      "My pearls are somewhere out by the kelp."
+    ],
+    "done": [
+      "My pearls! Shiny as the day I found them!",
+      "Here's 7 coins, {player}. Pinch pinch!"
+    ],
+    "after": [
+      "Have you been inside the old shipwreck? Spooky!"
+    ]
+  }
+}

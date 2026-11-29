@@ -12,6 +12,8 @@ var talking := false
 var talk_target := Vector3.ZERO
 
 var _home := Vector3.ZERO
+var _floats := false  ## fish and the like: no gravity, they bob in place
+var _t := randf() * TAU
 var _facing := 0.0
 var _wander_radius := 0.0
 var _speed := 1.0
@@ -31,6 +33,7 @@ func setup(folder: String, creature_id: String, creature_info: Dictionary, home:
 	_facing = deg_to_rad(float(info.get("facing", randf_range(0, 360))))
 	_wander_radius = float(info.get("wander_radius", 0.0)) if info.get("behavior", "stay") == "wander" else 0.0
 	_speed = float(info.get("speed", 1.0))
+	_floats = bool(info.get("floats", false))
 	collision_layer = 4
 	collision_mask = 1 | 2 | 4
 
@@ -73,7 +76,11 @@ func chatter() -> Array:
 
 
 func _physics_process(delta: float) -> void:
-	velocity.y = velocity.y - GRAVITY * delta if not is_on_floor() else -0.1
+	_t += delta
+	if _floats:
+		velocity.y = (_home.y + 0.5 + sin(_t * 1.5) * 0.25 - global_position.y) * 2.0
+	else:
+		velocity.y = velocity.y - GRAVITY * delta if not is_on_floor() else -0.1
 	var moving := 0.0
 	var flat_to := Vector3.ZERO
 	if talking:

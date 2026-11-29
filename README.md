@@ -182,13 +182,28 @@ Each kingdom is one file in `areas/`. The Grassy Meadow is `meadow.json`, Winter
 
 | Theme setting | Choices |
 |---|---|
-| `tree_style` | `"round"` (meadow), `"pine"` (winter), `"lollipop"` (forest) |
-| `weather` | `""`, `"snow"`, `"fireflies"` |
+| `tree_style` | `"round"` (meadow), `"pine"` (winter), `"lollipop"` (forest), `"kelp"` (ocean), `"acacia"` (savanna) |
+| `weather` | `""`, `"snow"`, `"fireflies"`, `"bubbles"` |
+| `underwater` | `true` puts you in a bubble: slower walking, floaty jumps |
+| `flower_style` | `"flower"`, `"shell"`, `"grass"` |
 | `fog` | `0` for none, `0.02` or so for a misty forest |
 | colours | `ground`, `border`, `sky_top`, `sky_horizon`, `trunk`, `leaves` (a list), `pond`, `flower_colors` |
 
 Things you can place: `trees`, `giant_mushrooms`, `logs` (`[x, z, turn]`), `rocks`, `stumps`, `snowmen`,
-`pond`, `flowers` (how many), `coins`, `molehills`.
+`coral`, `shipwreck` (one `[x, z]`), `pond`, `flowers` (how many), `coins`, `molehills`.
+
+### The airship
+
+An area can have an airship you can walk around on while it flies. It waits at a tower and flies one big
+loop around the kingdom whenever someone boards:
+
+```json
+"airship": { "dock": [12, -2], "height": 9, "loop_radius": 14, "loop_seconds": 45, "deck_coins": 3 }
+```
+
+Talking to a creature with `"airship": true` in its `creature.json` (Captain Polly, in the savanna) lets you
+board. When it lands, press A on deck to climb down. A creature with `"floats": true` (like Bubbles the
+fish) bobs in the water or air instead of standing on the ground.
 
 Creatures live in the meadow unless their `creature.json` says otherwise, like `"area": "winter"`.
 Quests can cross kingdoms: Frost the Fox in Winter Wonderland sends you to Granny Hedge in the meadow.

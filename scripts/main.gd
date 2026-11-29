@@ -81,6 +81,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	world.follow(player.global_position)
+	player.camera_distance = 8.0 if airship and airship.is_on_board(player.global_position) else 4.5
 	if Input.is_action_just_pressed("reset_save"):
 		GameState.reset()
 		return

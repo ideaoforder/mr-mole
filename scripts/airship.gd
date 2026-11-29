@@ -90,8 +90,8 @@ func _build() -> void:
 	_solid(Vector3(0, 0, 0), DECK_SIZE, wood)
 	_solid(Vector3(0, -0.5, 0), Vector3(DECK_SIZE.x - 0.6, 0.6, DECK_SIZE.z - 0.6), wood.darkened(0.15))
 	for side in [-1.0, 1.0]:
-		_solid(Vector3(0, 0.6, side * (DECK_SIZE.z / 2 - 0.05)), Vector3(DECK_SIZE.x, 0.8, 0.1), trim, true)
-		_solid(Vector3(side * (DECK_SIZE.x / 2 - 0.05), 0.6, 0), Vector3(0.1, 0.8, DECK_SIZE.z), trim, true)
+		_solid(Vector3(0, 0.4, side * (DECK_SIZE.z / 2 - 0.05)), Vector3(DECK_SIZE.x, 0.4, 0.1), trim, true)
+		_solid(Vector3(side * (DECK_SIZE.x / 2 - 0.05), 0.4, 0), Vector3(0.1, 0.4, DECK_SIZE.z), trim, true)
 	_visual(Vector3(DECK_SIZE.x / 2 + 0.5, 0.1, 0), Vector3(1.0, 0.5, 1.6), wood)  # bow
 	_visual(Vector3(DECK_SIZE.x / 2 + 1.1, 0.3, 0), Vector3(0.4, 0.4, 0.8), trim)
 
@@ -130,9 +130,9 @@ func _solid(center: Vector3, size: Vector3, color: Color, invisible_extra := fal
 	_visual(center, size, color)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = size + (Vector3(0, 0.6, 0) if invisible_extra else Vector3.ZERO)  # rails block a bit higher than they look
+	box.size = size + (Vector3(0, 1.2, 0) if invisible_extra else Vector3.ZERO)  # low rails, but nobody can hop over
 	shape.shape = box
-	shape.position = center + (Vector3(0, 0.3, 0) if invisible_extra else Vector3.ZERO)
+	shape.position = center + (Vector3(0, 0.6, 0) if invisible_extra else Vector3.ZERO)
 	add_child(shape)
 
 

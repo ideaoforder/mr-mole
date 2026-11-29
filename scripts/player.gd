@@ -12,10 +12,13 @@ var frozen := false  ## true while talking or shopping
 var jump_requested := false
 var camera: Camera3D
 var spawn_point := Vector3.ZERO
+## How far back the camera sits; it eases toward this (further out on the airship).
+var camera_distance := 4.5
 
 var _camera_yaw := 0.0
 var _camera_pitch := -0.35
 var _pivot := Node3D.new()
+var _arm: SpringArm3D
 
 
 func setup(mole: BedrockModel) -> void:
@@ -34,14 +37,14 @@ func setup(mole: BedrockModel) -> void:
 	# The camera rig floats free of the mole so it doesn't spin when he turns.
 	_pivot.top_level = true
 	add_child(_pivot)
-	var arm := SpringArm3D.new()
-	arm.spring_length = 4.5
-	arm.margin = 0.2
-	arm.collision_mask = 1  # only the world blocks the camera
-	_pivot.add_child(arm)
+	_arm = SpringArm3D.new()
+	_arm.spring_length = camera_distance
+	_arm.margin = 0.2
+	_arm.collision_mask = 1  # only the world blocks the camera
+	_pivot.add_child(_arm)
 	camera = Camera3D.new()
 	camera.fov = 60
-	arm.add_child(camera)
+	_arm.add_child(camera)
 
 
 func _ready() -> void:
@@ -87,7 +90,8 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_arm.spring_length = lerpf(_arm.spring_length, camera_distance, 2.0 * delta)
 	_pivot.global_position = global_position + Vector3(0, 0.6, 0)
 	_pivot.rotation = Vector3(_camera_pitch, _camera_yaw, 0)
 

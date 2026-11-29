@@ -23,8 +23,8 @@
       "#ffd27a"
     ],
     "weather": "fireflies",
-    "fog": 0.025,
-    "fog_color": "#a8c8a0",
+    "fog": 0.008,
+    "fog_color": "#8fb08a",
     "sun": 0.75,
     "ambient": "#b8d0b0"
   },

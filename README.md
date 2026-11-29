@@ -195,12 +195,33 @@ Quests can cross kingdoms: Frost the Fox in Winter Wonderland sends you to Grann
 
 ## Making a hat
 
-Same idea as a creature. Build it in Blockbench sitting on the ground at the middle (y = 0), sized for a
-head 8 pixels wide. Then make `hats/<id>/` with `model.geo.json`, `texture.png` and a `hat.json`:
+A hat is made just like a creature: in Blockbench, or as a brand-new mob in a Minecraft add-on app.
+(A reskin of a built-in mob won't work, because its model isn't inside the add-on.)
+
+- **Size it for a head 8 pixels wide.** Every hat gets scaled to fit whoever wears it. A good trick is
+  to put in an 8×8×8 block as a stand-in head, build the hat around it, and delete it before exporting.
+- **The bottom of the hat sits on the ground (y = 0), in the middle.** That's where a mob stands anyway.
+  Blocks below the ground hang down around the head, which is what you want for a helmet or a hood.
+- **The front faces north**, the same way a creature's face does.
+- A part named `propeller` (or anything with "spin" in it) spins all the time, and a part named `tail`
+  wiggles.
+- Clear pixels in the texture become holes.
+
+Then import it with `--hat`:
+
+```sh
+bin/import_creature ~/Downloads/cowboy.mcaddon --name "Cowboy Hat" --hat --price 7
+```
+
+That makes `hats/cowboy_hat/` with the model, the texture and a `hat.json`. The price is in coins, and
+it's 5 if you leave `--price` out. To change the name or price later, edit `hat.json`:
 
 ```json
 { "name": "Cowboy Hat", "price": 7 }
 ```
+
+The importer tells you if a hat looks like it will float above the head, sit off to one side, or sink
+too far down.
 
 ## Starter art
 

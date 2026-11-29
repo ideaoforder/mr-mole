@@ -9,12 +9,16 @@
 #   bin/import_creature ~/Desktop/blob.geo.json          # a Blockbench "Bedrock Entity" export
 #   bin/import_creature ~/Desktop/blob.geo.json --name "Bob the Blob"
 #   bin/import_creature worm.mcaddon --name "Mr Worm" --character   # someone you can play as
+#   bin/import_creature cowboy.mcaddon --name "Cowboy Hat" --hat --price 7   # a hat for the shop
 #
 # Each creature becomes creatures/<id>/ with model.geo.json + texture.png, plus
 # a creature.json you can edit (name, what it says, where it lives, quests...).
 # With --character it goes in characters/<id>/ instead, as someone you can play.
-# An existing creature.json is never overwritten, so re-importing after changing
-# the model in Minecraft/Blockbench keeps your edits.
+# With --hat it goes in hats/<id>/ with a hat.json (name + price), for sale at
+# Hatty's. Build hats as a little mob standing on the ground, centred, sized for
+# an 8-pixel-wide head; the importer warns if one looks off.
+# An existing creature.json / character.json / hat.json is never overwritten,
+# so re-importing after changing the model in Minecraft/Blockbench keeps your edits.
 
 require "json"
 require "fileutils"
@@ -24,15 +28,22 @@ require "optparse"
 ROOT = File.expand_path("..", __dir__)
 CREATURES = File.join(ROOT, "creatures")
 CHARACTERS = File.join(ROOT, "characters")
+HATS = File.join(ROOT, "hats")
+DEFAULT_HAT_PRICE = 5
 
 options = {}
 OptionParser.new do |o|
-  o.banner = "Usage: bin/import_creature PATH [--name NAME] [--id ID]"
+  o.banner = "Usage: bin/import_creature PATH [--name NAME] [--id ID] [--character | --hat [--price COINS]]"
   o.on("--name NAME", "Display name (default: from the model's identifier)") { |v| options[:name] = v }
-  o.on("--id ID", "Folder name under creatures/ (default: from the name)") { |v| options[:id] = v }
-  o.on("--character", "Import as a playable character (characters/) instead of a creature") { options[:character] = true }
+  o.on("--id ID", "Folder name under creatures/, characters/ or hats/ (default: from the name)") { |v| options[:id] = v }
+  o.on("--character", "Import as a playable character (characters/) instead of a creature") { options[:kind] = :character }
+  o.on("--hat", "Import as a hat for the shop (hats/) instead of a creature") { options[:kind] = :hat }
+  o.on("--price COINS", Integer, "Hat price in coins (with --hat; default #{DEFAULT_HAT_PRICE})") { |v| options[:price] = v }
   o.on("--dry-run", "Show what would be imported") { options[:dry_run] = true }
 end.parse!
+
+kind = options.fetch(:kind, :creature)
+abort("--price only goes with --hat") if options[:price] && kind != :hat
 
 source = ARGV.shift or abort("Usage: bin/import_creature PATH  (see the top of this file)")
 abort("Can't find #{source}") unless File.exist?(source)
@@ -131,6 +142,30 @@ def split_legs(bones)
   moved
 end
 
+# Hats sit with their bottom at y = 0, centred on x/z, built for an 8-wide head.
+# Returns a list of friendly warnings if the model doesn't look like that.
+def hat_problems(bones)
+  cubes = bones.flat_map { |b| b["neverRender"] ? [] : Array(b["cubes"]) }
+  return ["it has no blocks in it"] if cubes.empty?
+
+  lo = [0, 1, 2].map { |i| cubes.map { |c| c["origin"][i] }.min }
+  hi = [0, 1, 2].map { |i| cubes.map { |c| c["origin"][i] + c["size"][i] }.max }
+  problems = []
+  bottom = lo[1]
+  if bottom.positive?
+    problems << "its bottom is #{bottom} pixels above the ground, so it will float over the head (move it down to y = 0)"
+  elsif bottom < -8
+    problems << "it goes #{-bottom} pixels below the ground, deeper than a whole head (was a stand-in head block left in?)"
+  end
+  cx = (lo[0] + hi[0]) / 2.0
+  cz = (lo[2] + hi[2]) / 2.0
+  problems << "it's #{cx.abs} pixels off-centre side to side" if cx.abs > 1
+  problems << "it's #{cz.abs} pixels off-centre front to back" if cz.abs > 1
+  wide = [hi[0] - lo[0], hi[2] - lo[2]].max
+  problems << "it's #{wide} pixels wide, about #{(wide / 8.0).round(1)} heads (fine if that's the joke)" if wide > 16
+  problems
+end
+
 def slug(text)
   text.to_s.sub(/\Ageometry\./, "").split(":").last.downcase.gsub(/[^a-z0-9]+/, "_").gsub(/\A_|_\z/, "")
 end
@@ -222,7 +257,7 @@ abort("--name/--id only work when importing a single creature (found #{imports.s
 imports.each do |imp|
   display = options[:name] || titleize(imp[:name])
   id = options[:id] || slug(options[:name] || imp[:name])
-  dir = File.join(options[:character] ? CHARACTERS : CREATURES, id)
+  dir = File.join({ creature: CREATURES, character: CHARACTERS, hat: HATS }.fetch(kind), id)
   geo = imp[:geo]
   rel = dir.delete_prefix("#{ROOT}/")
 
@@ -233,11 +268,15 @@ imports.each do |imp|
   end
 
   puts "#{options[:dry_run] ? 'Would import' : 'Importing'} #{display} -> #{rel}/"
+
+  hat_problems(geo[:bones]).each { |p| warnings << "#{display}: #{p}" } if kind == :hat
   next if options[:dry_run]
 
   FileUtils.mkdir_p(dir)
-  moved = split_legs(geo[:bones])
-  puts "  gave #{moved} leg(s) their own bone so they can walk" if moved.positive?
+  unless kind == :hat
+    moved = split_legs(geo[:bones])
+    puts "  gave #{moved} leg(s) their own bone so they can walk" if moved.positive?
+  end
   model = {
     "format_version" => "1.12.0",
     "minecraft:geometry" => [{
@@ -250,10 +289,13 @@ imports.each do |imp|
   File.write(File.join(dir, "model.geo.json"), JSON.pretty_generate(model) + "\n")
   FileUtils.cp(imp[:texture], File.join(dir, "texture.png")) if imp[:texture]&.end_with?(".png")
 
-  info_path = File.join(dir, options[:character] ? "character.json" : "creature.json")
+  info_path = File.join(dir, "#{kind}.json")
   if File.exist?(info_path)
     puts "  kept your existing #{File.basename(info_path)}"
-  elsif options[:character]
+  elsif kind == :hat
+    info = { "name" => display, "price" => options.fetch(:price, DEFAULT_HAT_PRICE) }
+    File.write(info_path, JSON.pretty_generate(info) + "\n")
+  elsif kind == :character
     File.write(info_path, JSON.pretty_generate({ "name" => display }) + "\n")
   else
     info = {

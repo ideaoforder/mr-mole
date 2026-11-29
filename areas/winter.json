@@ -1,0 +1,78 @@
+{
+  "name": "Winter Wonderland",
+  "size": 40,
+  "player_start": [0, 4],
+  "theme": {
+    "ground": "#eef3fa",
+    "ground_variation": 0.06,
+    "border": "#dfe8f3",
+    "sky_top": "#8fb4e0",
+    "sky_horizon": "#e8f0fa",
+    "tree_style": "pine",
+    "trunk": "#5a3d28",
+    "leaves": [
+      "#2f5e44",
+      "#376b4d"
+    ],
+    "snowy_trees": true,
+    "pond": "#bfe3f5",
+    "pond_edge": "#e6eef7",
+    "weather": "snow",
+    "sun": 0.8,
+    "ambient": "#d0dcf0"
+  },
+  "trees": [
+    [-14, -14],
+    [-10, -16],
+    [-16, -9],
+    [-6, -15],
+    [13, -14],
+    [16, -10],
+    [10, -16],
+    [16, -2],
+    [-17, 3],
+    [-14, 8],
+    [-17, 14],
+    [-10, 16],
+    [14, 12],
+    [17, 16],
+    [9, 17],
+    [4, -17],
+    [-3, 17],
+    [17, 7]
+  ],
+  "rocks": [
+    [5, 1],
+    [-8, 4],
+    [11, 3]
+  ],
+  "snowmen": [
+    [-4, -2],
+    [3, 9],
+    [-11, -5]
+  ],
+  "pond": {
+    "center": [8, -8],
+    "size": [8, 6]
+  },
+  "molehills": [
+    {
+      "name": "Snowy Hill",
+      "at": [0, 7]
+    },
+    {
+      "name": "Frozen Pond",
+      "at": [2, -10]
+    }
+  ],
+  "coins": [
+    [-6, -10],
+    [12, -4],
+    [-13, 0],
+    [6, 14],
+    [-8, 12],
+    [15, -15],
+    [0, -4],
+    [-16, -17]
+  ]
+}

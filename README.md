@@ -27,8 +27,8 @@ On an iPad without a controller, touch the screen and on-screen controls appear:
 wherever your left thumb lands, A and B buttons on the right, a menu button in the top right, and
 drag anywhere else on the right to turn the camera.
 
-**Tunnels:** every molehill connects to every other one. Walk up to one, press A to dig in, pick
-where to go, and Mr. Mole pops out over there. Add more in `data/world.json`:
+**Tunnels:** every molehill connects to every other one, in every kingdom. Walk up to one, press A
+to dig in, pick where to go, and you pop out over there. Add more in an area's file:
 
 ```json
 "molehills": [{ "name": "Home", "at": [1, 7] }, { "name": "Frog Pond", "at": [5, 13] }]
@@ -43,7 +43,7 @@ creatures/<id>/   creature.json + model.geo.json + texture.png   anyone who live
 hats/<id>/        hat.json + model.geo.json + texture.png        hats for sale at Hatty's
 items/<id>/       model.geo.json + texture.png                   things quests ask you to find
 characters/<id>/  character.json + model.geo.json + texture.png  who you can play as
-data/world.json   trees, coins, the pond, the shop stall
+areas/<id>.json   each kingdom: its look, trees, props, coins and molehills
 ```
 
 The code is in `scripts/`:
@@ -152,6 +152,46 @@ There are two kinds. **collect** means "find N things":
 ```
 
 A yellow **!** over someone means they have a job for you. A **?** means it's time to go back to them.
+
+## Making a kingdom
+
+Each kingdom is one file in `areas/`. The Grassy Meadow is `meadow.json`, Winter Wonderland is
+`winter.json` and the Forest is `forest.json`. Give a new one a molehill and it joins the tunnels.
+
+```json
+{
+  "name": "Winter Wonderland",
+  "size": 40,
+  "player_start": [0, 4],
+  "theme": {
+    "ground": "#eef3fa",
+    "border": "#dfe8f3",
+    "sky_top": "#8fb4e0",
+    "sky_horizon": "#e8f0fa",
+    "tree_style": "pine",
+    "snowy_trees": true,
+    "leaves": ["#2f5e44", "#376b4d"],
+    "weather": "snow"
+  },
+  "trees": [[-14, -14], [13, -14]],
+  "snowmen": [[-4, -2]],
+  "molehills": [{ "name": "Snowy Hill", "at": [0, 7] }],
+  "coins": [[-6, -10], [12, -4]]
+}
+```
+
+| Theme setting | Choices |
+|---|---|
+| `tree_style` | `"round"` (meadow), `"pine"` (winter), `"lollipop"` (forest) |
+| `weather` | `""`, `"snow"`, `"fireflies"` |
+| `fog` | `0` for none, `0.02` or so for a misty forest |
+| colours | `ground`, `border`, `sky_top`, `sky_horizon`, `trunk`, `leaves` (a list), `pond`, `flower_colors` |
+
+Things you can place: `trees`, `giant_mushrooms`, `logs` (`[x, z, turn]`), `rocks`, `stumps`, `snowmen`,
+`pond`, `flowers` (how many), `coins`, `molehills`.
+
+Creatures live in the meadow unless their `creature.json` says otherwise, like `"area": "winter"`.
+Quests can cross kingdoms: Frost the Fox in Winter Wonderland sends you to Granny Hedge in the meadow.
 
 ## Making a hat
 

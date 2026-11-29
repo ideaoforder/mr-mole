@@ -1,0 +1,35 @@
+{
+  "name": "Penny Penguin",
+  "area": "winter",
+  "spawn": [-2, 0],
+  "facing": 160,
+  "says": [
+    "Brrr! Isn't the snow lovely?"
+  ],
+  "quest": {
+    "type": "collect",
+    "item": "mitten",
+    "count": 3,
+    "spots": [
+      [-14, -11],
+      [13, 9],
+      [9, -12]
+    ],
+    "reward": 6,
+    "intro": [
+      "Oh! Hello, {player}!",
+      "I was having a snowball fight and my mittens flew off!",
+      "Could you find my 3 red mittens? My flippers are freezing!"
+    ],
+    "waiting": [
+      "Still looking for my mittens? They're bright red!"
+    ],
+    "done": [
+      "My mittens! Toasty flippers at last!",
+      "Thank you, {player}! Here are 6 coins."
+    ],
+    "after": [
+      "Want to have a snowball fight sometime?"
+    ]
+  }
+}

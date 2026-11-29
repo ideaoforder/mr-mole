@@ -1,0 +1,12 @@
+{
+  "name": "Sunny Squirrel",
+  "area": "forest",
+  "spawn": [-4, 3],
+  "behavior": "wander",
+  "wander_radius": 7,
+  "speed": 2.5,
+  "says": [
+    "Have you seen the giant mushrooms? They're SO big!",
+    "I'm SO fast!"
+  ]
+}

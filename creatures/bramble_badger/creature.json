@@ -1,0 +1,36 @@
+{
+  "name": "Bramble Badger",
+  "area": "forest",
+  "spawn": [3, 0],
+  "facing": 200,
+  "says": [
+    "The forest has the best berries."
+  ],
+  "quest": {
+    "type": "collect",
+    "item": "berry",
+    "count": 4,
+    "spots": [
+      [-14, -9],
+      [14, -4],
+      [-8, 13],
+      [12, 13]
+    ],
+    "reward": 6,
+    "intro": [
+      "Well hello, {player}! I'm baking a berry pie.",
+      "But I only found the crust. Silly me!",
+      "Could you find 4 bunches of blueberries in the forest?"
+    ],
+    "waiting": [
+      "Blueberries hide near the edge of the forest."
+    ],
+    "done": [
+      "Blueberries! The pie is going to be perfect.",
+      "Here are 6 coins. Come back for a slice!"
+    ],
+    "after": [
+      "The pie is in the oven. Smells good, doesn't it?"
+    ]
+  }
+}

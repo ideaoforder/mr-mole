@@ -7,12 +7,17 @@ signal coins_changed(total: int)
 const SAVE_PATH := "user://save.json"
 const STARTER_HAT := "miner_helmet"
 const STARTER_CHARACTER := "mr_mole"
+const STARTER_AREA := "meadow"
 
 var coins := 0
 var owned_hats: Array = [STARTER_HAT]
 var equipped_hat := STARTER_HAT
 ## which folder in characters/ you play as
 var character := STARTER_CHARACTER
+## which areas/<id>.json you're in
+var area := STARTER_AREA
+## molehill to pop out of after tunnelling into another area (not saved)
+var arrival := ""
 ## creature id -> "active" or "done" (missing means not started)
 var quests := {}
 ## creature id -> how many quest items collected so far
@@ -80,9 +85,17 @@ func set_character(id: String) -> void:
 	save_game()
 
 
+## Tunnel to another area: load it and pop out of the named molehill there.
+func travel(to_area: String, molehill: String) -> void:
+	area = to_area
+	arrival = molehill
+	save_game()
+	get_tree().reload_current_scene.call_deferred()
+
+
 func save_game() -> void:
 	var data := {
-		"coins": coins, "owned_hats": owned_hats, "equipped_hat": equipped_hat, "character": character,
+		"coins": coins, "owned_hats": owned_hats, "equipped_hat": equipped_hat, "character": character, "area": area,
 		"quests": quests, "progress": progress, "picked": picked,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -100,6 +113,7 @@ func load_game() -> void:
 	owned_hats = data.get("owned_hats", [STARTER_HAT])
 	equipped_hat = str(data.get("equipped_hat", STARTER_HAT))
 	character = str(data.get("character", STARTER_CHARACTER))
+	area = str(data.get("area", STARTER_AREA))
 	quests = data.get("quests", {})
 	progress = data.get("progress", {})
 	picked = data.get("picked", {})
@@ -112,6 +126,8 @@ func reset() -> void:
 	owned_hats = [STARTER_HAT]
 	equipped_hat = STARTER_HAT
 	character = STARTER_CHARACTER
+	area = STARTER_AREA
+	arrival = ""
 	quests = {}
 	progress = {}
 	picked = {}

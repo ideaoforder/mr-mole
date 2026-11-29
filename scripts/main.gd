@@ -2,10 +2,11 @@ extends Node3D
 ## Builds the world from data files, then runs talking, quests and the hat shop.
 ##
 ## Folders the game reads at startup (add to them, no code changes needed):
+##   areas/<id>.json  each kingdom: its look, trees, props, coins, molehills
 ##   creatures/<id>/  creature.json + model.geo.json + texture.png
+##   characters/<id>/ character.json + model.geo.json + texture.png
 ##   hats/<id>/       hat.json + model.geo.json + texture.png
 ##   items/<id>/      model.geo.json + texture.png  (things quests ask for)
-##   data/world.json  trees, coins, the pond, where everyone lives
 
 const TALK_RANGE := 2.0
 const DIG_RANGE := 1.5
@@ -14,11 +15,15 @@ const CONFIRM_CHOICES := ["No, keep my stuff", "Yes, start over"]
 
 var player: Player
 var hud: Hud
-var creatures := {}  ## id -> Creature
+var creatures := {}  ## id -> Creature, for the ones living in this area
+var infos := {}  ## id -> creature.json contents, for everyone in every area
 var hats: Array[Dictionary] = []  ## sorted by price; index 0 is "no hat"
 var characters: Array[Dictionary] = []  ## {id, name} for each folder in characters/
-var world := {}
-var molehills: Array[Dictionary] = []  ## {name, position}; dig into one, pop out of another
+var world: WorldBuilder
+var area := {}  ## this area's areas/<id>.json
+## Every molehill in every area, this area's first: {area, area_name, name, position}.
+## Dig into one, pop out of another - even in a different kingdom.
+var tunnels: Array[Dictionary] = []
 
 var _lines: Array = []
 var _speaker: Creature
@@ -32,20 +37,24 @@ var _tunnel_from := 0
 var _tunnel_index := 0
 var _menu := ""  ## "", "menu", "character" or "confirm"
 var _menu_index := 0
-var _materials := {}
 
 
 func _ready() -> void:
-	world = _read_json("res://data/world.json")
-	_build_sky()
-	_build_world()
+	if not FileAccess.file_exists("res://areas/%s.json" % GameState.area):
+		GameState.area = GameState.STARTER_AREA
+	area = _read_json("res://areas/%s.json" % GameState.area)
+	world = WorldBuilder.new()
+	world.name = "World"
+	add_child(world)
+	world.build(area)
+	_load_tunnels()
 	_load_hats()
 	_load_characters()
 
 	player = Player.new()
 	player.name = "Player"
 	player.setup(_character_model(GameState.character))
-	player.position = _ground(world.get("player_start", [0, 0]))
+	player.position = _ground(area.get("player_start", [0, 0]))
 	add_child(player)
 	_wear(GameState.equipped_hat)
 
@@ -61,9 +70,13 @@ func _ready() -> void:
 	touch.player = player
 	add_child(touch)
 	_refresh_markers()
+	if GameState.arrival != "":
+		_arrive.call_deferred(GameState.arrival)
+	GameState.arrival = ""
 
 
 func _process(_delta: float) -> void:
+	world.follow(player.global_position)
 	if Input.is_action_just_pressed("reset_save"):
 		GameState.reset()
 		return
@@ -104,8 +117,8 @@ func _process(_delta: float) -> void:
 
 func _talk_to(c: Creature) -> void:
 	# Deliveries addressed to this creature come first.
-	for giver_id: String in creatures:
-		var gq: Dictionary = creatures[giver_id].info.get("quest", {})
+	for giver_id: String in infos:
+		var gq: Dictionary = infos[giver_id].get("quest", {})
 		if gq.get("type") == "deliver" and gq.get("to") == c.id and GameState.quest_state(giver_id) == "active":
 			_say(c, gq.get("delivered", ["Oh, a letter for me? Thank you!"]), _complete_quest.bind(giver_id))
 			return
@@ -127,19 +140,18 @@ func _talk_to(c: Creature) -> void:
 
 
 func _start_quest(id: String) -> void:
-	var q: Dictionary = creatures[id].info.quest
+	var q: Dictionary = infos[id]["quest"]
 	GameState.set_quest_state(id, "active")
 	if q.get("type") == "collect":
 		_spawn_quest_items(id)
 		hud.toast("Find %d %s!" % [int(q.get("count", 1)), _plural(str(q.item), int(q.get("count", 1)))])
 	elif q.get("type") == "deliver":
-		var to: Creature = creatures.get(str(q.to))
-		hud.toast("Got a %s for %s!" % [q.get("item", "letter"), to.info.get("name", q.to) if to else q.to])
+		hud.toast("Got a %s for %s!" % [q.get("item", "letter"), _name_of(str(q.to))])
 	_refresh_markers()
 
 
 func _complete_quest(id: String) -> void:
-	var reward := int(creatures[id].info.quest.get("reward", 0))
+	var reward := int(infos[id]["quest"].get("reward", 0))
 	GameState.set_quest_state(id, "done")
 	if reward > 0:
 		GameState.add_coins(reward)
@@ -148,9 +160,9 @@ func _complete_quest(id: String) -> void:
 
 
 func _spawn_quest_items(id: String) -> void:
-	var q: Dictionary = creatures[id].info.quest
-	if q.get("type") != "collect":
-		return
+	var q: Dictionary = infos[id]["quest"]
+	if q.get("type") != "collect" or not creatures.has(id):
+		return  # quest items appear in the quest-giver's own area
 	var spots: Array = q.get("spots", [])
 	for i in mini(int(q.get("count", 1)), spots.size()):
 		var key := "%s:%s:%d" % [q.item, id, i]
@@ -165,12 +177,12 @@ func _spawn_quest_items(id: String) -> void:
 
 func _on_quest_item(p: Pickup) -> void:
 	GameState.mark_picked(p.key)
-	var q: Dictionary = creatures[p.kind].info.quest
+	var q: Dictionary = infos[p.kind]["quest"]
 	var count := GameState.add_progress(p.kind)
 	var total := int(q.get("count", 1))
 	var message := "%s %d / %d" % [str(q.item).capitalize(), count, total]
 	if count >= total:
-		message += "  - go tell %s!" % creatures[p.kind].info.get("name", p.kind)
+		message += "  - go tell %s!" % _name_of(p.kind)
 	hud.toast(message)
 	_refresh_markers()
 
@@ -186,8 +198,8 @@ func _refresh_markers() -> void:
 		elif state == "active" and q.get("type") == "collect" and GameState.get_progress(id) >= int(q.get("count", 1)):
 			mark = "?"
 		c.set_marker(mark)
-	for id: String in creatures:
-		var q: Dictionary = creatures[id].info.get("quest", {})
+	for id: String in infos:
+		var q: Dictionary = infos[id].get("quest", {})
 		if q.get("type") == "deliver" and GameState.quest_state(id) == "active" and creatures.has(str(q.to)):
 			creatures[str(q.to)].set_marker("?")
 
@@ -211,6 +223,10 @@ func _say(c: Creature, lines: Variant, after := Callable()) -> void:
 func _show_current_line() -> void:
 	var line := str(_lines[0]).replace("{player}", player_name())
 	hud.show_line(str(_speaker.info.get("name", _speaker.id)), line)
+
+
+func _name_of(id: String) -> String:
+	return str(infos.get(id, {}).get("name", id.capitalize()))
 
 
 ## The name of whoever you're playing as; write {player} in dialogue to use it.
@@ -313,9 +329,30 @@ func _close_shop() -> void:
 # Every molehill connects to every other one. Dig into one, pick where to go,
 # and pop out over there.
 
+func _load_tunnels() -> void:
+	var others: Array[Dictionary] = []
+	for file in DirAccess.get_files_at("res://areas"):
+		if not file.ends_with(".json"):
+			continue
+		var id := file.get_basename()
+		var data := world.area if id == GameState.area else _read_json("res://areas/" + file)
+		for m: Variant in data.get("molehills", []):
+			var hill_name := str(m.get("name", "Molehill")) if m is Dictionary else "Molehill"
+			var at: Array = m.get("at", [0, 0]) if m is Dictionary else m
+			var tunnel := {"area": id, "area_name": str(data.get("name", id.capitalize())),
+				"name": hill_name, "position": _ground(at)}
+			if id == GameState.area:
+				tunnels.append(tunnel)
+			else:
+				others.append(tunnel)
+	tunnels.append_array(others)
+
+
 func _find_molehill() -> int:
-	for i in molehills.size():
-		var p: Vector3 = molehills[i].position
+	for i in tunnels.size():
+		if tunnels[i]["area"] != GameState.area:
+			break
+		var p: Vector3 = tunnels[i]["position"]
 		if Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length() < DIG_RANGE:
 			return i
 	return -1
@@ -325,18 +362,18 @@ func _dig_down(from: int) -> void:
 	_busy = true
 	player.frozen = true
 	hud.set_prompt("")
-	player.face(molehills[from].position)
-	_dirt_burst(molehills[from].position)
+	player.face(tunnels[from]["position"])
+	_dirt_burst(tunnels[from]["position"])
 	var sink := create_tween()
 	sink.tween_property(player.model, "position:y", -0.9, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	await sink.finished
 	_busy = false
-	if molehills.size() < 2:
+	if tunnels.size() < 2:
 		_pop_up()
 		return
 	_tunnel_open = true
 	_tunnel_from = from
-	_tunnel_index = posmod(from + 1, molehills.size())
+	_tunnel_index = posmod(from + 1, tunnels.size())
 	_show_tunnel_choice()
 
 
@@ -347,9 +384,9 @@ func _tunnel_input() -> void:
 	elif Input.is_action_just_pressed("move_right"):
 		step = 1
 	if step != 0:
-		_tunnel_index = posmod(_tunnel_index + step, molehills.size())
+		_tunnel_index = posmod(_tunnel_index + step, tunnels.size())
 		if _tunnel_index == _tunnel_from:
-			_tunnel_index = posmod(_tunnel_index + step, molehills.size())
+			_tunnel_index = posmod(_tunnel_index + step, tunnels.size())
 		_show_tunnel_choice()
 	elif Input.is_action_just_pressed("action"):
 		_travel_to(_tunnel_index)
@@ -360,7 +397,9 @@ func _tunnel_input() -> void:
 
 
 func _show_tunnel_choice() -> void:
-	hud.show_picker("Where should %s dig to?" % player_name(), str(molehills[_tunnel_index].name), "",
+	var t := tunnels[_tunnel_index]
+	var place := "here in %s" % t["area_name"] if t["area"] == GameState.area else "in %s" % t["area_name"]
+	hud.show_picker("Where should %s dig to?" % player_name(), str(t["name"]), place,
 		"Left/Right: choose   A: dig there   B: stay here")
 
 
@@ -369,11 +408,31 @@ func _travel_to(index: int) -> void:
 	_busy = true
 	hud.hide_picker()
 	await hud.fade(1.0, 0.35)
-	var exit_point: Vector3 = molehills[index]["position"]
+	var t := tunnels[index]
+	if t["area"] != GameState.area:
+		GameState.travel(t["area"], t["name"])  # loads the other kingdom; _arrive() takes over there
+		return
+	var exit_point: Vector3 = t["position"]
 	player.global_position = exit_point + Vector3(0, 0.6, 0)
 	player.velocity = Vector3.ZERO
 	await get_tree().create_timer(0.25).timeout
 	await hud.fade(0.0, 0.35)
+	_pop_up()
+
+
+## Coming out of a tunnel into this area, after loading it.
+func _arrive(molehill_name: String) -> void:
+	for t in tunnels:
+		if t["area"] == GameState.area and t["name"] == molehill_name:
+			var exit_point: Vector3 = t["position"]
+			player.global_position = exit_point + Vector3(0, 0.6, 0)
+	_busy = true
+	player.frozen = true
+	player.model.position.y = -0.9
+	hud.set_dark()
+	await get_tree().create_timer(0.2).timeout
+	await hud.fade(0.0, 0.4)
+	hud.toast(str(area.get("name", GameState.area.capitalize())))
 	_pop_up()
 
 
@@ -392,7 +451,7 @@ func _dirt_burst(at: Vector3) -> void:
 	var clod := BoxMesh.new()
 	clod.size = Vector3.ONE * 0.09
 	p.mesh = clod
-	p.material_override = _material(Color(0.42, 0.3, 0.2))
+	p.material_override = world.material(Color(0.42, 0.3, 0.2))
 	p.amount = 28
 	p.lifetime = 0.9
 	p.one_shot = true
@@ -492,12 +551,15 @@ func _character_model(id: String) -> BedrockModel:
 # --- Loading creatures ------------------------------------------------------
 
 func _load_creatures() -> void:
-	var size := float(world.get("size", 40))
+	var size := float(area.get("size", 40))
 	for id in DirAccess.get_directories_at("res://creatures"):
 		var folder := "res://creatures/" + id
 		var info := _read_json(folder + "/creature.json")
 		if info.is_empty():
 			info = {"name": id.capitalize(), "behavior": "wander", "wander_radius": 5}
+		infos[id] = info
+		if str(info.get("area", GameState.STARTER_AREA)) != GameState.area:
+			continue  # lives in another kingdom
 		var spawn: Array = info.get("spawn", [])
 		if spawn.size() < 2:
 			# No spot picked yet: choose one from the name, so it's the same every time.
@@ -514,9 +576,9 @@ func _load_creatures() -> void:
 
 
 func _spawn_coins() -> void:
-	var coins: Array = world.get("coins", [])
+	var coins: Array = area.get("coins", [])
 	for i in coins.size():
-		var key := "coin:%d" % i
+		var key := "coin:%d" % i if GameState.area == GameState.STARTER_AREA else "coin:%s:%d" % [GameState.area, i]
 		if GameState.is_picked(key):
 			continue
 		var pickup := Pickup.new()
@@ -540,152 +602,16 @@ func _find_nearby() -> Creature:
 	return best
 
 
-# --- Building the world -----------------------------------------------------
-
-func _build_sky() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.58, 0.95)
-	sky_mat.sky_horizon_color = Color(0.78, 0.9, 1.0)
-	sky_mat.ground_horizon_color = Color(0.78, 0.9, 1.0)
-	sky_mat.ground_bottom_color = Color(0.35, 0.55, 0.3)
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.8, 0.9)
-	env.ambient_light_energy = 0.45
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, -30, 0)
-	sun.light_energy = 0.9
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 40.0
-	add_child(sun)
-
-
-func _build_world() -> void:
-	var size := float(world.get("size", 40))
-	var half := size / 2.0
-
-	# Grass, with a tiny pixel texture so it feels blocky like the characters.
-	var img := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for y in 16:
-		for x in 16:
-			img.set_pixel(x, y, Color(0.36, 0.66, 0.3).darkened(rng.randf_range(0.0, 0.12)))
-	var grass := StandardMaterial3D.new()
-	grass.albedo_texture = ImageTexture.create_from_image(img)
-	grass.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	grass.uv1_scale = Vector3(size, size, 1)
-	grass.roughness = 1.0
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(size, size)
-	var ground := MeshInstance3D.new()
-	ground.mesh = plane
-	ground.material_override = grass
-	add_child(ground)
-	_add_collider(Vector3(0, -1, 0), Vector3(size, 2, size))
-
-	# A hedge all the way around so nobody wanders off the edge of the world.
-	var hedge := Color(0.18, 0.42, 0.2)
-	for side in [-1.0, 1.0]:
-		_block(Vector3(0, 0.6, side * (half + 0.5)), Vector3(size + 2, 1.2, 1), hedge, true)
-		_block(Vector3(side * (half + 0.5), 0.6, 0), Vector3(1, 1.2, size), hedge, true)
-
-	var pond: Dictionary = world.get("pond", {})
-	if not pond.is_empty():
-		var p := _ground(pond["center"])
-		var ps: Array = pond["size"]
-		_block(p + Vector3(0, 0.02, 0), Vector3(float(ps[0]) + 0.6, 0.04, float(ps[1]) + 0.6), Color(0.5, 0.45, 0.35), false)
-		_block(p + Vector3(0, 0.03, 0), Vector3(float(ps[0]), 0.05, float(ps[1])), Color(0.3, 0.6, 0.9), false)
-		_block(p + Vector3(0, 0.07, 0), Vector3(1.4, 0.04, 1.4), Color(0.3, 0.6, 0.25), false)  # lily pad
-
-	for t: Array in world.get("trees", []):
-		var pos := _ground(t)
-		var tall := 1.6 + fmod(absf(pos.x * 7.3 + pos.z * 3.1), 1.2)
-		_block(pos + Vector3(0, tall / 2, 0), Vector3(0.5, tall, 0.5), Color(0.45, 0.3, 0.18), true)
-		_block(pos + Vector3(0, tall + 0.6, 0), Vector3(2.2, 1.4, 2.2), Color(0.25, 0.55, 0.25), false)
-		_block(pos + Vector3(0, tall + 1.5, 0), Vector3(1.3, 0.6, 1.3), Color(0.3, 0.62, 0.28), false)
-
-	for s: Array in world.get("stumps", []):
-		_block(_ground(s) + Vector3(0, 0.3, 0), Vector3(0.9, 0.6, 0.9), Color(0.5, 0.35, 0.2), true)
-
-	for m: Variant in world.get("molehills", []):
-		var hill := {"name": "Molehill %d" % (molehills.size() + 1), "position": Vector3.ZERO}
-		if m is Dictionary:
-			hill.name = str(m.get("name", hill.name))
-			hill.position = _ground(m.get("at", [0, 0]))
-		else:
-			hill.position = _ground(m)
-		molehills.append(hill)
-		var pos: Vector3 = hill.position
-		_block(pos + Vector3(0, 0.12, 0), Vector3(1.4, 0.24, 1.4), Color(0.42, 0.3, 0.2), true)
-		_block(pos + Vector3(0, 0.3, 0), Vector3(0.9, 0.16, 0.9), Color(0.46, 0.33, 0.22), true)
-		_block(pos + Vector3(0, 0.385, 0), Vector3(0.45, 0.02, 0.45), Color(0.08, 0.05, 0.03), false)
-
-	var stall: Dictionary = world.get("stall", {})
-	if not stall.is_empty():
-		var pos := _ground(stall["position"])
-		_block(pos + Vector3(0, 0.45, 0), Vector3(2.4, 0.9, 0.8), Color(0.7, 0.5, 0.3), true)
-		for x in [-1.1, 1.1]:
-			_block(pos + Vector3(x, 1.1, 0.25), Vector3(0.15, 2.2, 0.15), Color(0.6, 0.42, 0.25), true)
-		for i in 6:
-			var col := Color(0.85, 0.3, 0.45) if i % 2 == 0 else Color(1, 0.95, 0.9)
-			_block(pos + Vector3(-1.25 + i * 0.5, 2.25, 0.1), Vector3(0.5, 0.12, 1.4), col, false)
-
-	rng.seed = 42
-	var flower_colors := [Color(1, 0.85, 0.2), Color(1, 0.5, 0.7), Color(0.7, 0.6, 1), Color(1, 1, 1)]
-	for i in int(world.get("flowers", 0)):
-		var pos := Vector3(rng.randf_range(-half + 1, half - 1), 0, rng.randf_range(-half + 1, half - 1))
-		_block(pos + Vector3(0, 0.1, 0), Vector3(0.05, 0.2, 0.05), Color(0.2, 0.5, 0.2), false)
-		_block(pos + Vector3(0, 0.22, 0), Vector3(0.16, 0.08, 0.16), flower_colors[i % flower_colors.size()], false)
-
-
-func _block(center: Vector3, size: Vector3, color: Color, solid: bool) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = _material(color)
-	mi.position = center
-	add_child(mi)
-	if solid:
-		_add_collider(center, size)
-
-
-func _add_collider(center: Vector3, size: Vector3) -> void:
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	body.add_child(shape)
-	body.position = center
-	add_child(body)
-
-
-func _material(color: Color) -> StandardMaterial3D:
-	if not _materials.has(color):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = color
-		m.roughness = 1.0
-		_materials[color] = m
-	return _materials[color]
-
+# --- Helpers ------------------------------------------------------------------
 
 func _ground(xz: Array) -> Vector3:
 	return Vector3(float(xz[0]), 0, float(xz[1]))
 
 
 func _plural(word: String, n: int) -> String:
-	return word if n == 1 else word + "s"
+	if n == 1:
+		return word
+	return word.left(-1) + "ies" if word.ends_with("y") else word + "s"
 
 
 func _read_json(path: String) -> Dictionary:

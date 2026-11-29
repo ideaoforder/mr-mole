@@ -375,6 +375,148 @@ model "sparkle_snail", "creatures/sparkle_snail", "q" => "#e6a0f0", "s" => "#fff
   end
 end
 
+# --- Winter Wonderland ---------------------------------------------------------
+
+model "penny_penguin", "creatures/penny_penguin", "o" => "#f0a030", "c" => "#f29bb0" do
+  black = "#23262d"
+  bone "body", [0, 6, 0] do
+    cube [-4, 1, -3], [8, 10, 6], black,
+         decals: { north: ["........", ".wwwwww.", ".wwwwww.", ".wwwwww.", ".wwwwww.",
+                           ".wwwwww.", ".wwwwww.", ".wwwwww.", "..wwww..", "........"] }
+  end
+  bone "head", [0, 11, 0], parent: "body" do
+    cube [-3, 11, -3], [6, 5, 5], black, decals: { north: ["......", ".wwww.", ".kwwk.", "cwwwwc", "......"] }
+  end
+  bone "beak", [0, 12, -3], parent: "head" do
+    cube [-1, 12, -5], [2, 1, 2], "#f0a030"
+  end
+  bone "earmuffs", [0, 14, 0], parent: "head" do
+    cube [-4, 13, -1], [1, 2, 2], "#e04a5a"
+    cube [3, 13, -1], [1, 2, 2], "#e04a5a"
+  end
+  bone "leftArm", [4, 9, 0], parent: "body" do
+    cube [4, 4, -1], [1, 6, 3], black
+  end
+  bone "rightArm", [-4, 9, 0], parent: "body" do
+    cube [-5, 4, -1], [1, 6, 3], black
+  end
+  bone "leftLeg", [2, 1, 0], parent: "body" do
+    cube [1, 0, -4], [2, 1, 3], "#f0a030"
+  end
+  bone "rightLeg", [-2, 1, 0], parent: "body" do
+    cube [-3, 0, -4], [2, 1, 3], "#f0a030"
+  end
+end
+
+model "frost_fox", "creatures/frost_fox", "i" => "#f2b8c6" do
+  white = "#eef1f6"
+  bone "body", [0, 6, 0] do
+    cube [-3, 4, -6], [6, 5, 12], white
+  end
+  bone "scarf", [0, 8, -6], parent: "body" do
+    cube [-4, 6, -7], [8, 2, 2], "#3a8fd8", decals: { north: ["..w..w..", "........"] }
+  end
+  bone "head", [0, 8, -6], parent: "body" do
+    cube [-3, 6, -11], [6, 5, 5], white, decals: { north: ["......", ".k..k.", "......", "......", "......"] }
+    cube [-3, 11, -9], [2, 3, 1], white, decals: { north: ["..", "ii", "ii"] }
+    cube [1, 11, -9], [2, 3, 1], white, decals: { north: ["..", "ii", "ii"] }
+  end
+  bone "snout", [0, 7, -11], parent: "head" do
+    cube [-1, 6, -13], [2, 2, 2], white, decals: { north: ["kk", ".."] }
+  end
+  bone "tail", [0, 7, 6], parent: "body" do
+    cube [-1, 6, 6], [2, 2, 7], white, faces: { south: "#ffffff" }
+  end
+  bone "leg0", [-2, 4, 4], parent: "body" do
+    cube [-3, 0, 3], [2, 4, 2], white
+  end
+  bone "leg1", [2, 4, 4], parent: "body" do
+    cube [1, 0, 3], [2, 4, 2], white
+  end
+  bone "leg2", [-2, 4, -4], parent: "body" do
+    cube [-3, 0, -5], [2, 4, 2], white
+  end
+  bone "leg3", [2, 4, -4], parent: "body" do
+    cube [1, 0, -5], [2, 4, 2], white
+  end
+end
+
+model "snowy_hare", "creatures/snowy_hare", "p" => "#f2a7b0", "i" => "#f2b8c6" do
+  white = "#f7f7f2"
+  bone "body", [0, 3, 0] do
+    cube [-3, 1, -4], [6, 5, 8], white
+  end
+  bone "head", [0, 5, -4], parent: "body" do
+    cube [-2, 4, -7], [4, 4, 4], white, decals: { north: ["....", "k..k", ".pp.", "...."] }
+  end
+  bone "ears", [0, 8, -5], parent: "head" do
+    cube [-2, 8, -5], [1, 5, 1], white, decals: { north: [".", "i", "i", "i", "."] }
+    cube [1, 8, -5], [1, 5, 1], white, decals: { north: [".", "i", "i", "i", "."] }
+  end
+  bone "tail", [0, 3, 4], parent: "body" do
+    cube [-1, 3, 4], [2, 2, 1], "#ffffff"
+  end
+  bone "leftLeg", [2, 1, 2], parent: "body" do
+    cube [1, 0, 0], [2, 1, 4], white
+  end
+  bone "rightLeg", [-2, 1, 2], parent: "body" do
+    cube [-3, 0, 0], [2, 1, 4], white
+  end
+end
+
+# --- The Forest -------------------------------------------------------------------
+
+model "bramble_badger", "creatures/bramble_badger", "e" => "#ffffff" do
+  grey = "#6b6b70"
+  face = "#eeeeee"
+  bone "body", [0, 4, 0] do
+    cube [-4, 1, -5], [8, 6, 11], grey, faces: { down: "#3a3a3e" }
+  end
+  bone "apron", [0, 4, -5], parent: "body" do
+    cube [-3, 1, -6], [6, 5, 1], "#7a9e3a", decals: { north: ["......", ".rrrr.", ".r..r.", ".rrrr.", "......"] }
+  end
+  bone "head", [0, 5, -5], parent: "body" do
+    cube [-3, 2, -9], [6, 5, 4], face,
+         decals: { north: [".k..k.", ".e..e.", ".k..k.", ".k..k.", "......"], up: [".k..k.", ".k..k.", ".k..k.", ".k..k."] }
+  end
+  bone "snout", [0, 3, -9], parent: "head" do
+    cube [-1, 2, -11], [2, 2, 2], face, decals: { north: ["kk", ".."] }
+  end
+  bone "leg0", [-3, 1, 4], parent: "body" do
+    cube [-4, 0, 3], [2, 1, 2], "#3a3a3e"
+  end
+  bone "leg1", [3, 1, 4], parent: "body" do
+    cube [2, 0, 3], [2, 1, 2], "#3a3a3e"
+  end
+  bone "leg2", [-3, 1, -4], parent: "body" do
+    cube [-4, 0, -5], [2, 1, 2], "#3a3a3e"
+  end
+  bone "leg3", [3, 1, -4], parent: "body" do
+    cube [2, 0, -5], [2, 1, 2], "#3a3a3e"
+  end
+end
+
+model "sunny_squirrel", "creatures/sunny_squirrel", "l" => "#f0b070" do
+  orange = "#c8692a"
+  bone "body", [0, 3, 0] do
+    cube [-2, 1, -3], [4, 5, 5], orange, decals: { north: ["....", ".ll.", ".ll.", ".ll.", "...."] }
+  end
+  bone "head", [0, 6, -1], parent: "body" do
+    cube [-2, 6, -4], [4, 4, 4], orange, decals: { north: ["....", "k..k", ".kk.", "...."] }
+    cube [-2, 10, -2], [1, 2, 1], orange
+    cube [1, 10, -2], [1, 2, 1], orange
+  end
+  bone "tail", [0, 3, 2], parent: "body" do
+    cube [-2, 2, 2], [4, 9, 3], "#d9803a", decals: { up: ["llll", "llll", "llll"] }
+  end
+  bone "leftLeg", [1, 1, -1], parent: "body" do
+    cube [0, 0, -3], [2, 1, 2], orange
+  end
+  bone "rightLeg", [-1, 1, -1], parent: "body" do
+    cube [-2, 0, -3], [2, 1, 2], orange
+  end
+end
+
 # --- Hats (built for an 8-wide head, sitting at y = 0) ---------------------
 
 model "miner_helmet", "hats/miner_helmet", "l" => "#fffbd0" do
@@ -441,6 +583,23 @@ model "mushroom", "items/mushroom" do
   bone "mushroom", [0, 0, 0] do
     cube [-1, 0, -1], [2, 3, 2], "#f1e6cf"
     cube [-3, 3, -3], [6, 2, 6], "#d8403a", decals: { up: dots, north: ["w..w..", "......"] }
+  end
+end
+
+model "mitten", "items/mitten" do
+  bone "mitten", [0, 0, 0] do
+    cuff = ["...", "...", "...", "www"]
+    cube [-2, 0, 0], [3, 4, 1], "#e04a5a", decals: { north: cuff, south: cuff }
+    cube [1, 2, 0], [1, 2, 1], "#e04a5a"
+  end
+end
+
+model "berry", "items/berry" do
+  bone "berry", [0, 0, 0] do
+    cube [-2, 0, -1], [2, 2, 2], "#4a5fd8"
+    cube [0, 0, -1], [2, 2, 2], "#3f52c4"
+    cube [-1, 2, -1], [2, 2, 2], "#5a6ee6"
+    cube [0, 4, -1], [1, 1, 1], "#4caf50"
   end
 end
 

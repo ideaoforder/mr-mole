@@ -1,0 +1,30 @@
+{
+  "name": "Frost the Fox",
+  "area": "winter",
+  "spawn": [-9, 9],
+  "facing": 120,
+  "says": [
+    "The snow is so quiet. I like quiet."
+  ],
+  "quest": {
+    "type": "deliver",
+    "item": "warm scarf",
+    "to": "granny_hedge",
+    "reward": 5,
+    "intro": [
+      "Hello, {player}. I knitted a warm scarf for Granny Hedge.",
+      "But the Grassy Meadow is so far away for a fox like me.",
+      "Could you tunnel it over to her?"
+    ],
+    "waiting": [
+      "Granny Hedge lives in the Grassy Meadow. The tunnels will take you there."
+    ],
+    "delivered": [
+      "A scarf? From Frost the Fox? How lovely!",
+      "Frost asked me to give you these 5 coins, dear."
+    ],
+    "after": [
+      "Granny Hedge sent me a thank-you note. It made me smile."
+    ]
+  }
+}

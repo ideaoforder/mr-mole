@@ -144,6 +144,11 @@ func hide_picker() -> void:
 	_shop.visible = false
 
 
+## Go dark instantly (arriving from a tunnel), then fade() back in.
+func set_dark() -> void:
+	_fade.color.a = 1.0
+
+
 ## Fade the screen to dark (1.0) or back (0.0). Await the result to wait for it.
 func fade(to: float, duration := 0.3) -> Signal:
 	var tween := create_tween()

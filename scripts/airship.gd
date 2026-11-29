@@ -30,7 +30,7 @@ func setup(dock: Vector3, height: float, radius: float, seconds: float) -> void:
 	_center = docked_at + inward * radius
 	_center.y = 0
 	sync_to_physics = true
-	collision_layer = 1
+	collision_layer = 8  # its own layer, so the camera doesn't bump into the railings
 	position = docked_at
 	_build()
 	_place(0.0)

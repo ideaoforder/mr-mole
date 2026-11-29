@@ -21,7 +21,7 @@ var _pivot := Node3D.new()
 func setup(mole: BedrockModel) -> void:
 	set_model(mole)
 	collision_layer = 2
-	collision_mask = 1 | 4
+	collision_mask = 1 | 4 | 8  # world, creatures, airship
 
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()

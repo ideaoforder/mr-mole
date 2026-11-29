@@ -35,7 +35,7 @@ func setup(folder: String, creature_id: String, creature_info: Dictionary, home:
 	_speed = float(info.get("speed", 1.0))
 	_floats = bool(info.get("floats", false))
 	collision_layer = 4
-	collision_mask = 1 | 2 | 4
+	collision_mask = 1 | 2 | 4 | 8
 
 	model = BedrockModel.from_folder(folder, str(info.get("geometry", "")))
 	var s := float(info.get("scale", 1.0))

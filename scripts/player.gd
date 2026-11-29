@@ -112,11 +112,24 @@ func set_underwater(on: bool) -> void:
 		m.rim_enabled = true
 		m.rim = 1.0
 		bubble.material_override = m
-		bubble.position.y = 0.4
 		add_child(bubble)
+		_fit_bubble()
 		var wobble := bubble.create_tween().set_loops()
 		wobble.tween_property(bubble, "scale", Vector3(1.05, 0.95, 1.05), 0.8).set_trans(Tween.TRANS_SINE)
 		wobble.tween_property(bubble, "scale", Vector3(0.96, 1.04, 0.96), 0.8).set_trans(Tween.TRANS_SINE)
+
+
+## Size the bubble so whoever's inside fits (the worm is a lot longer than the mole).
+func _fit_bubble() -> void:
+	var bubble := get_node_or_null("Bubble") as MeshInstance3D
+	if bubble == null or model == null:
+		return
+	var box := model.aabb
+	var radius := maxf(0.5, maxf(box.size.x, maxf(box.size.y, box.size.z)) * 0.5 + 0.15)
+	var sphere := bubble.mesh as SphereMesh
+	sphere.radius = radius
+	sphere.height = radius * 2.0
+	bubble.position = Vector3(0, box.get_center().y, 0)
 
 
 ## Swap in a different character model, keeping which way it faces.
@@ -127,6 +140,7 @@ func set_model(new_model: BedrockModel) -> void:
 	model = new_model
 	model.rotation.y = facing
 	add_child(model)
+	_fit_bubble()
 
 
 ## Turn the mole to face a point (used when talking to someone).

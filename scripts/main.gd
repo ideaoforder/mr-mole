@@ -41,6 +41,7 @@ var _menu_index := 0
 
 
 func _ready() -> void:
+	var test_spot := _apply_test_url()
 	if not FileAccess.file_exists("res://areas/%s.json" % GameState.area):
 		GameState.area = GameState.STARTER_AREA
 	area = _read_json("res://areas/%s.json" % GameState.area)
@@ -55,7 +56,7 @@ func _ready() -> void:
 	player = Player.new()
 	player.name = "Player"
 	player.setup(_character_model(GameState.character))
-	player.position = _ground(area.get("player_start", [0, 0]))
+	player.position = _ground(test_spot if not test_spot.is_empty() else area.get("player_start", [0, 0]))
 	add_child(player)
 	_wear(GameState.equipped_hat)
 	player.set_underwater(bool(world.theme.underwater))
@@ -681,6 +682,25 @@ func _find_nearby() -> Creature:
 
 
 # --- Helpers ------------------------------------------------------------------
+
+## Testing shortcut for the web build: ?area=savanna&at=9,2 starts you in that
+## kingdom at that spot. Returns the [x, z] spot, or [] if none was given.
+func _apply_test_url() -> Array:
+	if not OS.has_feature("web"):
+		return []
+	var query := str(JavaScriptBridge.eval("location.search", true)).trim_prefix("?")
+	var spot: Array = []
+	for pair in query.split("&", false):
+		var kv := pair.split("=")
+		if kv.size() != 2:
+			continue
+		if kv[0] == "area" and FileAccess.file_exists("res://areas/%s.json" % kv[1]):
+			GameState.area = kv[1]
+		elif kv[0] == "at" and kv[1].split(",").size() == 2:
+			spot = [kv[1].split(",")[0].to_float(), kv[1].split(",")[1].to_float()]
+	JavaScriptBridge.eval("history.replaceState(null, '', location.pathname)", true)  # only once
+	return spot
+
 
 func _ground(xz: Array) -> Vector3:
 	return Vector3(float(xz[0]), 0, float(xz[1]))

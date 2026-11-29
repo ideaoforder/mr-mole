@@ -3,7 +3,7 @@
   "size": 40,
   "player_start": [0, 4],
   "theme": {
-    "ground": "#d8c48c",
+    "ground": "#bda873",
     "ground_variation": 0.1,
     "border": "#3f5f6e",
     "sky_top": "#0c3f6e",
@@ -25,8 +25,8 @@
     ],
     "weather": "bubbles",
     "underwater": true,
-    "fog": 0.02,
-    "fog_color": "#1f6f8f",
+    "fog": 0.03,
+    "fog_color": "#1d6585",
     "sun": 0.6,
     "ambient": "#86c0d8"
   },

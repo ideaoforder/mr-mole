@@ -524,13 +524,12 @@ func _board_airship() -> void:
 	await hud.fade(1.0, 0.35)
 	player.global_position = airship.deck_point()
 	player.velocity = Vector3.ZERO
+	airship.depart()  # leave right away, so a mashed A can't climb straight back down
 	await get_tree().create_timer(0.2).timeout
 	await hud.fade(0.0, 0.35)
 	player.frozen = false
 	_busy = false
 	hud.toast("All aboard! Up, up and away!")
-	await get_tree().create_timer(1.5).timeout
-	airship.depart()
 
 
 func _climb_down() -> void:

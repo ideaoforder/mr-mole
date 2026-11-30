@@ -206,6 +206,7 @@ func _complete_quest(q_id: String) -> void:
 		hud.toast("+%d coins!" % reward)
 	if book.type_of(q_id) == "find":
 		_settle_follower(q_id)
+	_refresh_markers()
 	var hat := str(q.get("reward_hat", ""))
 	if hat != "" and not GameState.owned_hats.has(hat):
 		GameState.owned_hats.append(hat)
@@ -214,7 +215,6 @@ func _complete_quest(q_id: String) -> void:
 		if reward > 0:
 			await get_tree().create_timer(2.2).timeout
 		hud.toast("You got the %s! There's only one in the world." % _hat_name(hat))
-	_refresh_markers()
 
 
 func _spawn_quest_items(q_id: String) -> void:

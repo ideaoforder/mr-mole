@@ -886,6 +886,8 @@ func _find_nearby() -> Creature:
 	var best: Creature = null
 	var best_d := TALK_RANGE
 	for c: Creature in creatures.values():
+		if c.leader:
+			continue  # a friend tagging along shouldn't steal the talk button
 		var d := Vector2(c.global_position.x - player.global_position.x, c.global_position.z - player.global_position.z).length()
 		if d < best_d and absf(c.global_position.y - player.global_position.y) < 2.5:
 			best_d = d

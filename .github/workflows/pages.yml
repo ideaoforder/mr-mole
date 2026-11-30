@@ -47,10 +47,28 @@ jobs:
           unzip -q -j templates.tpz 'templates/web_*' 'templates/version.txt' -d "$dest"
           rm templates.tpz
 
+      - name: Import assets
+        run: ~/godot/godot --headless --import
+
+      # Start the game in every kingdom for a few seconds. Any script error
+      # fails the build, so a broken game never reaches the website.
+      - name: Smoke test every kingdom
+        run: |
+          status=0
+          for file in areas/*.json; do
+            area=$(basename "$file" .json)
+            timeout 120 ~/godot/godot --headless --quit-after 240 -- "area=$area" > "smoke-$area.log" 2>&1 || true
+            if grep -E "SCRIPT ERROR|Parse Error|Invalid call|Invalid access" "smoke-$area.log"; then
+              echo "::error::$area failed to start cleanly"; status=1
+            else
+              echo "$area OK"
+            fi
+          done
+          exit $status
+
       - name: Export for the web
         run: |
           mkdir -p build/web
-          ~/godot/godot --headless --import
           ~/godot/godot --headless --export-release "Web" build/web/index.html
           test -f build/web/index.pck
 

@@ -512,7 +512,7 @@ func _shop_input() -> void:
 		_shop_index = posmod(_shop_index + 1, _shop_list.size())
 		_show_shop_item()
 	elif Input.is_action_just_pressed("action"):
-		var hat := _shop_list[_shop_index]
+		var hat: Dictionary = _shop_list[_shop_index]
 		var id: String = hat["id"]
 		var price := int(hat.get("price", 0))
 		if id == "" or GameState.owned_hats.has(id) or price == 0:
@@ -532,7 +532,7 @@ func _shop_input() -> void:
 
 
 func _show_shop_item() -> void:
-	var hat := _shop_list[_shop_index]
+	var hat: Dictionary = _shop_list[_shop_index]
 	var id: String = hat["id"]
 	var owned := id == "" or GameState.owned_hats.has(id) or int(hat.get("price", 0)) == 0
 	var status := "Wearing it!" if id == GameState.equipped_hat else ("You own this one" if owned else "%d coins" % int(hat["price"]))
@@ -895,22 +895,25 @@ func _find_nearby() -> Creature:
 
 # --- Helpers ------------------------------------------------------------------
 
-## Testing shortcut for the web build: ?area=savanna&at=9,2 starts you in that
-## kingdom at that spot. Returns the [x, z] spot, or [] if none was given.
+## Testing shortcut: ?area=savanna&at=9,2 on the web build (or "-- area=savanna"
+## on the command line) starts you in that kingdom at that spot. Returns the
+## [x, z] spot, or [] if none was given.
 func _apply_test_url() -> Array:
-	if not OS.has_feature("web"):
-		return []
-	var query := str(JavaScriptBridge.eval("location.search", true)).trim_prefix("?")
+	var pairs: Array = []
+	if OS.has_feature("web"):
+		pairs = Array(str(JavaScriptBridge.eval("location.search", true)).trim_prefix("?").split("&", false))
+		JavaScriptBridge.eval("history.replaceState(null, '', location.pathname)", true)  # only once
+	else:
+		pairs = Array(OS.get_cmdline_user_args())
 	var spot: Array = []
-	for pair in query.split("&", false):
-		var kv := pair.split("=")
+	for pair: String in pairs:
+		var kv := pair.trim_prefix("--").split("=")
 		if kv.size() != 2:
 			continue
 		if kv[0] == "area" and FileAccess.file_exists("res://areas/%s.json" % kv[1]):
 			GameState.area = kv[1]
 		elif kv[0] == "at" and kv[1].split(",").size() == 2:
 			spot = [kv[1].split(",")[0].to_float(), kv[1].split(",")[1].to_float()]
-	JavaScriptBridge.eval("history.replaceState(null, '', location.pathname)", true)  # only once
 	return spot
 
 

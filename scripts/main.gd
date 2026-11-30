@@ -112,11 +112,11 @@ func _process(_delta: float) -> void:
 		var hill := _find_molehill() if not _nearby else -1
 		var can_climb_down := airship != null and not airship.flying and airship.is_on_board(player.global_position)
 		var treasure := _find_dig_spot() if not _nearby else null
-		var to_fix := _find_fix_site() if not _nearby else ""
-		if _nearby:
-			hud.set_prompt("A / Space: talk to %s" % _nearby.info.get("name", _nearby.id))
-		elif to_fix != "":
+		var to_fix := _find_fix_site()  # beats talking: someone often stands right by the broken thing
+		if to_fix != "":
 			hud.set_prompt("A / Space: fix the %s" % book.quest(to_fix).get("site", {}).get("build", "thing"))
+		elif _nearby:
+			hud.set_prompt("A / Space: talk to %s" % _nearby.info.get("name", _nearby.id))
 		elif treasure:
 			hud.set_prompt("A / Space: dig here!")
 		elif can_climb_down:
@@ -126,10 +126,10 @@ func _process(_delta: float) -> void:
 		else:
 			hud.set_prompt("")
 		if Input.is_action_just_pressed("action"):
-			if _nearby:
-				_talk_to(_nearby)
-			elif to_fix != "":
+			if to_fix != "":
 				_fix(to_fix)
+			elif _nearby:
+				_talk_to(_nearby)
 			elif treasure:
 				_dig_treasure(treasure)
 			elif can_climb_down:
@@ -389,7 +389,7 @@ func _build_fix_sites() -> void:
 func _find_fix_site() -> String:
 	for q_id: String in fix_sites:
 		var p: Vector3 = fix_sites[q_id]["position"]
-		var close := Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length() < 3.0
+		var close := Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length() < 4.5
 		if close and GameState.quest_state(q_id) == "active" and GameState.get_progress(q_id) >= book.count_of(q_id) \
 				and not GameState.is_picked("fixed:" + q_id):
 			return q_id

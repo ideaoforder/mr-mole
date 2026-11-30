@@ -1,0 +1,33 @@
+{
+  "name": "Mama Duck",
+  "spawn": [-12, 2],
+  "facing": 120,
+  "says": [
+    "Quack! Have you seen how big the pond is?"
+  ],
+  "quest": {
+    "type": "find",
+    "target": "dot_duckling",
+    "reward": 4,
+    "reward_hat": "flower_crown",
+    "intro": [
+      "Oh, {player}! My little Dot went off to play hide-and-seek...",
+      "...and now I can't find her anywhere!",
+      "Could you look for her? She's small and yellow and goes peep."
+    ],
+    "waiting": [
+      "Dot loves hiding behind big things. Maybe somewhere with big trees?"
+    ],
+    "found": [
+      "Peep! You found me!",
+      "I hid SO well that I got lost. Can I follow you back to Mama?"
+    ],
+    "done": [
+      "Dot! My little Dot! Quack quack!",
+      "Thank you, {player}. I made you a flower crown. Wear it proudly!"
+    ],
+    "after": [
+      "Dot's been practicing staying close. Mostly."
+    ]
+  }
+}

@@ -24,6 +24,10 @@ var quests := {}
 var progress := {}
 ## pickup key -> true, for coins and quest items already picked up
 var picked := {}
+## creature id that's following you home ("" if nobody)
+var following := ""
+## creature id -> {area, at}: creatures who've moved house (like a found duckling)
+var moved := {}
 
 
 func _ready() -> void:
@@ -80,6 +84,11 @@ func equip_hat(id: String) -> void:
 	save_game()
 
 
+func set_following(id: String) -> void:
+	following = id
+	save_game()
+
+
 func set_character(id: String) -> void:
 	character = id
 	save_game()
@@ -97,6 +106,7 @@ func save_game() -> void:
 	var data := {
 		"coins": coins, "owned_hats": owned_hats, "equipped_hat": equipped_hat, "character": character, "area": area,
 		"quests": quests, "progress": progress, "picked": picked,
+		"following": following, "moved": moved,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -117,6 +127,8 @@ func load_game() -> void:
 	quests = data.get("quests", {})
 	progress = data.get("progress", {})
 	picked = data.get("picked", {})
+	following = str(data.get("following", ""))
+	moved = data.get("moved", {})
 
 
 ## Wipe the save and start over (F9 in game).
@@ -131,6 +143,8 @@ func reset() -> void:
 	quests = {}
 	progress = {}
 	picked = {}
+	following = ""
+	moved = {}
 	get_tree().reload_current_scene()
 
 

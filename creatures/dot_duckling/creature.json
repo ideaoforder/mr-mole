@@ -1,0 +1,10 @@
+{
+  "name": "Dot",
+  "area": "forest",
+  "spawn": [-13, 6],
+  "facing": 90,
+  "says": [
+    "Peep! Shh, I'm hiding!",
+    "Peep peep!"
+  ]
+}

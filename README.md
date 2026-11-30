@@ -118,40 +118,38 @@ Characters without legs scrunch along like an inchworm.
 
 ### Quests
 
-There are two kinds. **collect** means "find N things":
+Give a creature one `"quest"`, or a list of `"quests"` that unlock one after another (a chain). Every
+quest has a `type`, its lines (`intro`, `waiting`, `done`, `after`), and rewards: `reward` (coins) and,
+optionally, `reward_hat`, a one-of-a-kind hat. Those hats have `"shop": false` in their `hat.json`, so
+the shop never sells them.
+
+| `type` | What you do | Extra fields |
+|---|---|---|
+| `collect` | Find N things lying around | `item`, `count`, `spots` |
+| `deliver` | Take something to someone (`delivered` is what *they* say) | `item`, `to` |
+| `find` | Find someone hiding; they follow you home, even through tunnels (`found` is what *they* say) | `target` |
+| `fix` | Find parts, then fix something broken | `item`, `count`, `spots`, `site` |
+| `dig` | Dig up buried things at X marks | `item`, `count`, `spots` |
+
+A spot is `[x, z]` in the quest-giver's kingdom, or `{"area": "forest", "at": [7, -1]}` anywhere else, so
+quests can send you all over the map. A `site` works the same way, plus `"build": "bridge"` or
+`"well"`, and `"facing"` in degrees.
 
 ```json
-"quest": {
-  "type": "collect",
-  "item": "acorn",
-  "count": 3,
-  "spots": [[12, -10], [15, -5], [9, -14]],
-  "reward": 5,
-  "intro": ["Can you find my acorns?"],
-  "waiting": ["Still looking?"],
-  "done": ["You found them! Here's 5 coins."],
-  "after": ["Thanks again!"]
-}
+"quests": [
+  { "type": "collect", "item": "acorn", "count": 3, "spots": [[12, -10], [15, -5], [9, -14]], "reward": 5,
+    "intro": ["Could you find 3 acorns for me?"], "done": ["Thank you!"] },
+  { "type": "dig", "item": "doubloon", "count": 3, "spots": [[-6, -13], [13, -5], [-10, 10]],
+    "reward": 8, "reward_hat": "pirate_hat",
+    "intro": ["I buried treasure and forgot where!"], "done": ["My treasure!"] }
+]
 ```
 
-`item` must be a folder in `items/` (`acorn`, `mushroom`, or one you make), and you need one spot per item.
+To make a quest wait for a different one, add `"requires": "granny_hedge"`. A creature's quests are
+numbered in order: `freddie_frog` is Freddie's first quest, `freddie_frog#2` his second.
 
-**deliver** means "take this to someone":
-
-```json
-"quest": {
-  "type": "deliver",
-  "item": "letter",
-  "to": "freddie_frog",
-  "reward": 4,
-  "intro": ["Please take this letter to Freddie."],
-  "waiting": ["Freddie's in the pond."],
-  "delivered": ["A letter for me? Thanks!"],
-  "after": ["Thanks for helping with the mail!"]
-}
-```
-
-A yellow **!** over someone means they have a job for you. A **?** means it's time to go back to them.
+A yellow **!** over someone means they have a job for you. A **?** means it's time to go back to them,
+or that a broken thing is ready to fix.
 
 ## Making a kingdom
 

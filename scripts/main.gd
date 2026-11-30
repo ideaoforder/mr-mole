@@ -16,7 +16,9 @@ const CONFIRM_CHOICES := ["No, keep my stuff", "Yes, start over"]
 var player: Player
 var hud: Hud
 var creatures := {}  ## id -> Creature, for the ones living in this area
-var infos := {}  ## id -> creature.json contents, for everyone in every area
+var book := QuestBook.new()  ## every creature.json, and the rules for their quests
+var dig_spots: Array[Node3D] = []  ## X marks in this area
+var fix_sites := {}  ## quest id -> {node, position, marker} for broken things in this area
 var hats: Array[Dictionary] = []  ## sorted by price; index 0 is "no hat"
 var characters: Array[Dictionary] = []  ## {id, name} for each folder in characters/
 var world: WorldBuilder
@@ -31,6 +33,7 @@ var _speaker: Creature
 var _after_dialog := Callable()
 var _shop_open := false
 var _shop_index := 0
+var _shop_list: Array = []  ## hats on offer right now
 var _nearby: Creature
 var _busy := false  ## mid-animation: ignore input
 var _tunnel_open := false
@@ -64,9 +67,13 @@ func _ready() -> void:
 
 	_load_creatures()
 	_spawn_coins()
-	for id: String in creatures:
-		if GameState.quest_state(id) == "active":
-			_spawn_quest_items(id)
+	_build_fix_sites()
+	for q_id in book.active_ids():
+		match book.type_of(q_id):
+			"collect", "fix":
+				_spawn_quest_items(q_id)
+			"dig":
+				_spawn_dig_spots(q_id)
 
 	hud = Hud.new()
 	add_child(hud)
@@ -104,8 +111,14 @@ func _process(_delta: float) -> void:
 		_nearby = _find_nearby()
 		var hill := _find_molehill() if not _nearby else -1
 		var can_climb_down := airship != null and not airship.flying and airship.is_on_board(player.global_position)
+		var treasure := _find_dig_spot() if not _nearby else null
+		var to_fix := _find_fix_site() if not _nearby else ""
 		if _nearby:
 			hud.set_prompt("A / Space: talk to %s" % _nearby.info.get("name", _nearby.id))
+		elif to_fix != "":
+			hud.set_prompt("A / Space: fix the %s" % book.quest(to_fix).get("site", {}).get("build", "thing"))
+		elif treasure:
+			hud.set_prompt("A / Space: dig here!")
 		elif can_climb_down:
 			hud.set_prompt("A / Space: climb down the ladder")
 		elif hill >= 0:
@@ -115,6 +128,10 @@ func _process(_delta: float) -> void:
 		if Input.is_action_just_pressed("action"):
 			if _nearby:
 				_talk_to(_nearby)
+			elif to_fix != "":
+				_fix(to_fix)
+			elif treasure:
+				_dig_treasure(treasure)
 			elif can_climb_down:
 				_climb_down()
 			elif hill >= 0:
@@ -124,29 +141,33 @@ func _process(_delta: float) -> void:
 
 
 # --- Talking & quests -------------------------------------------------------
+# The rules live in QuestBook (scripts/quest_book.gd); this part makes them
+# happen in the world: what creatures say, items to pick up, X marks to dig,
+# broken things to fix, and friends who follow you home.
 
 func _talk_to(c: Creature) -> void:
-	# Deliveries addressed to this creature come first.
-	for giver_id: String in infos:
-		var gq: Dictionary = infos[giver_id].get("quest", {})
-		if gq.get("type") == "deliver" and gq.get("to") == c.id and GameState.quest_state(giver_id) == "active":
-			_say(c, gq.get("delivered", ["Oh, a letter for me? Thank you!"]), _complete_quest.bind(giver_id))
+	# Someone else's quest that ends with this creature comes first.
+	for q_id in book.active_ids():
+		var q := book.quest(q_id)
+		if book.type_of(q_id) == "deliver" and q.get("to") == c.id:
+			_say(c, q.get("delivered", ["Oh, is that for me? Thank you!"]), _complete_quest.bind(q_id))
+			return
+		if book.type_of(q_id) == "find" and q.get("target") == c.id and GameState.following != c.id:
+			_say(c, q.get("found", ["You found me! I'll follow you."]), _start_following.bind(c.id))
 			return
 
-	var q: Dictionary = c.info.get("quest", {})
-	if q.is_empty():
-		_say(c, c.chatter(), _after_chat(c))
+	var current := book.current(c.id)
+	if current == "":
+		var last := book.last_done(c.id)
+		_say(c, book.quest(last).get("after", c.chatter()) if last != "" else c.chatter(), _after_chat(c))
 		return
-	match GameState.quest_state(c.id):
-		"new":
-			_say(c, q.get("intro", ["Can you help me?"]), _start_quest.bind(c.id))
-		"active":
-			if q.get("type") == "collect" and GameState.get_progress(c.id) >= int(q.get("count", 1)):
-				_say(c, q.get("done", ["You found them all! Thank you!"]), _complete_quest.bind(c.id))
-			else:
-				_say(c, q.get("waiting", ["Still looking?"]))
-		_:
-			_say(c, q.get("after", c.chatter()), _after_chat(c))
+	var cq := book.quest(current)
+	if GameState.quest_state(current) == "new":
+		_say(c, cq.get("intro", ["Can you help me?"]), _start_quest.bind(current))
+	elif book.is_ready(current):
+		_say(c, cq.get("done", ["You did it! Thank you!"]), _complete_quest.bind(current))
+	else:
+		_say(c, cq.get("waiting", ["How's it going?"]))
 
 
 ## What happens after chatting: Hatty opens her shop, the captain offers a ride...
@@ -158,69 +179,242 @@ func _after_chat(c: Creature) -> Callable:
 	return Callable()
 
 
-func _start_quest(id: String) -> void:
-	var q: Dictionary = infos[id]["quest"]
-	GameState.set_quest_state(id, "active")
-	if q.get("type") == "collect":
-		_spawn_quest_items(id)
-		hud.toast("Find %d %s!" % [int(q.get("count", 1)), _plural(str(q.item), int(q.get("count", 1)))])
-	elif q.get("type") == "deliver":
-		hud.toast("Got a %s for %s!" % [q.get("item", "letter"), _name_of(str(q.to))])
+func _start_quest(q_id: String) -> void:
+	var q := book.quest(q_id)
+	var count := book.count_of(q_id)
+	GameState.set_quest_state(q_id, "active")
+	match book.type_of(q_id):
+		"collect", "fix":
+			_spawn_quest_items(q_id)
+			hud.toast("Find %d %s!" % [count, _plural(str(q.get("item", "thing")), count)])
+		"dig":
+			_spawn_dig_spots(q_id)
+			hud.toast("Dig up %d %s! Look for the X marks." % [count, _plural(str(q.get("item", "treasure")), count)])
+		"deliver":
+			hud.toast("Got a %s for %s!" % [q.get("item", "letter"), _name_of(str(q.get("to")))])
+		"find":
+			hud.toast("Find %s!" % _name_of(str(q.get("target"))))
 	_refresh_markers()
 
 
-func _complete_quest(id: String) -> void:
-	var reward := int(infos[id]["quest"].get("reward", 0))
-	GameState.set_quest_state(id, "done")
+func _complete_quest(q_id: String) -> void:
+	var q := book.quest(q_id)
+	GameState.set_quest_state(q_id, "done")
+	var reward := int(q.get("reward", 0))
 	if reward > 0:
 		GameState.add_coins(reward)
 		hud.toast("+%d coins!" % reward)
+	if book.type_of(q_id) == "find":
+		_settle_follower(q_id)
+	var hat := str(q.get("reward_hat", ""))
+	if hat != "" and not GameState.owned_hats.has(hat):
+		GameState.owned_hats.append(hat)
+		GameState.equip_hat(hat)
+		_wear(hat)
+		if reward > 0:
+			await get_tree().create_timer(2.2).timeout
+		hud.toast("You got the %s! There's only one in the world." % _hat_name(hat))
 	_refresh_markers()
 
 
-func _spawn_quest_items(id: String) -> void:
-	var q: Dictionary = infos[id]["quest"]
-	if q.get("type") != "collect" or not creatures.has(id):
-		return  # quest items appear in the quest-giver's own area
+func _spawn_quest_items(q_id: String) -> void:
+	var q := book.quest(q_id)
 	var spots: Array = q.get("spots", [])
-	for i in mini(int(q.get("count", 1)), spots.size()):
-		var key := "%s:%s:%d" % [q.item, id, i]
-		if GameState.is_picked(key):
+	for i in mini(book.count_of(q_id), spots.size()):
+		var key := "%s:%s:%d" % [q.get("item"), q_id, i]
+		var where := book.spot(q_id, spots[i])
+		if GameState.is_picked(key) or where[0] != GameState.area:
 			continue
 		var pickup := Pickup.new()
-		pickup.setup(BedrockModel.from_folder("res://items/%s" % q.item), key, id)
-		pickup.position = _ground(spots[i])
+		pickup.setup(BedrockModel.from_folder("res://items/%s" % q.get("item")), key, q_id)
+		pickup.position = _ground(where[1])
 		pickup.collected.connect(_on_quest_item)
 		add_child(pickup)
 
 
 func _on_quest_item(p: Pickup) -> void:
 	GameState.mark_picked(p.key)
-	var q: Dictionary = infos[p.kind]["quest"]
-	var count := GameState.add_progress(p.kind)
-	var total := int(q.get("count", 1))
-	var message := "%s %d / %d" % [str(q.item).capitalize(), count, total]
+	var q_id := p.kind
+	var q := book.quest(q_id)
+	var count := GameState.add_progress(q_id)
+	var total := book.count_of(q_id)
+	var message := "%s %d / %d" % [str(q.get("item")).capitalize(), count, total]
 	if count >= total:
-		message += "  - go tell %s!" % _name_of(p.kind)
+		if book.type_of(q_id) == "fix":
+			message += "  - now go fix the %s!" % q.get("site", {}).get("build", "thing")
+		else:
+			message += "  - go tell %s!" % _name_of(book.giver(q_id))
 	hud.toast(message)
 	_refresh_markers()
 
 
 func _refresh_markers() -> void:
 	for id: String in creatures:
-		var c: Creature = creatures[id]
-		var q: Dictionary = c.info.get("quest", {})
+		var current := book.current(id)
 		var mark := ""
-		var state := GameState.quest_state(id)
-		if not q.is_empty() and state == "new":
+		if current != "" and GameState.quest_state(current) == "new":
 			mark = "!"
-		elif state == "active" and q.get("type") == "collect" and GameState.get_progress(id) >= int(q.get("count", 1)):
+		elif current != "" and book.is_ready(current):
 			mark = "?"
-		c.set_marker(mark)
-	for id: String in infos:
-		var q: Dictionary = infos[id].get("quest", {})
-		if q.get("type") == "deliver" and GameState.quest_state(id) == "active" and creatures.has(str(q.to)):
-			creatures[str(q.to)].set_marker("?")
+		creatures[id].set_marker(mark)
+	for q_id in book.active_ids():
+		var q := book.quest(q_id)
+		var target := str(q.get("to", q.get("target", "")))
+		if creatures.has(target) and (book.type_of(q_id) == "deliver" or (book.type_of(q_id) == "find" and GameState.following != target)):
+			creatures[target].set_marker("?")
+	for q_id: String in fix_sites:
+		var ready := GameState.quest_state(q_id) == "active" and GameState.get_progress(q_id) >= book.count_of(q_id) \
+			and not GameState.is_picked("fixed:" + q_id)
+		(fix_sites[q_id]["marker"] as Label3D).text = "?" if ready else ""
+
+
+# --- Find: friends who follow you home -----------------------------------------
+
+func _start_following(id: String) -> void:
+	GameState.set_following(id)
+	creatures[id].leader = player
+	hud.toast("%s is following you!" % _name_of(id))
+	_refresh_markers()
+
+
+## The lost friend moves in next to whoever was looking for them.
+func _settle_follower(q_id: String) -> void:
+	var target := str(book.quest(q_id).get("target"))
+	var home_of: String = book.giver(q_id)
+	var spawn: Array = book.infos.get(home_of, {}).get("spawn", [0, 0])
+	GameState.moved[target] = {"area": book.area_of(home_of), "at": [float(spawn[0]) + 1.4, float(spawn[1]) + 0.8]}
+	GameState.set_following("")
+	if creatures.has(target):
+		var c: Creature = creatures[target]
+		c.leader = null
+		c.set_home(_ground(GameState.moved[target]["at"]))
+
+
+# --- Dig: treasure under X marks ------------------------------------------------
+
+func _spawn_dig_spots(q_id: String) -> void:
+	var spots: Array = book.quest(q_id).get("spots", [])
+	for i in mini(book.count_of(q_id), spots.size()):
+		var key := "dug:%s:%d" % [q_id, i]
+		var where := book.spot(q_id, spots[i])
+		if GameState.is_picked(key) or where[0] != GameState.area:
+			continue
+		var mark := Node3D.new()
+		mark.position = _ground(where[1])
+		mark.set_meta("key", key)
+		mark.set_meta("quest", q_id)
+		for turn in [45.0, -45.0]:
+			var bar := MeshInstance3D.new()
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(1.1, 0.03, 0.22)
+			bar.mesh = mesh
+			bar.material_override = world.material(Color(0.55, 0.12, 0.1))
+			bar.rotation_degrees.y = turn
+			bar.position.y = 0.02
+			mark.add_child(bar)
+		add_child(mark)
+		dig_spots.append(mark)
+
+
+func _find_dig_spot() -> Node3D:
+	for mark in dig_spots:
+		if not is_instance_valid(mark):
+			continue
+		if Vector2(mark.position.x - player.global_position.x, mark.position.z - player.global_position.z).length() < 1.2:
+			return mark
+	return null
+
+
+func _dig_treasure(mark: Node3D) -> void:
+	_busy = true
+	player.frozen = true
+	hud.set_prompt("")
+	var q_id: String = mark.get_meta("quest")
+	var q := book.quest(q_id)
+	dig_spots.erase(mark)
+	_dirt_burst(mark.position)
+	var sink := create_tween()
+	sink.tween_property(player.model, "position:y", -0.5, 0.3)
+	sink.tween_property(player.model, "position:y", 0.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await sink.finished
+	# The treasure pops up out of the hole, then you pocket it.
+	var found := BedrockModel.from_folder("res://items/%s" % q.get("item"))
+	found.position = mark.position
+	found.scale = Vector3.ONE * 1.5
+	add_child(found)
+	mark.queue_free()
+	var pop := create_tween()
+	pop.tween_property(found, "position:y", 1.6, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop.parallel().tween_property(found, "rotation:y", TAU, 0.5)
+	pop.tween_interval(0.4)
+	pop.tween_property(found, "scale", Vector3.ZERO, 0.2)
+	pop.tween_callback(found.queue_free)
+	GameState.mark_picked(str(mark.get_meta("key")))
+	var count := GameState.add_progress(q_id)
+	var total := book.count_of(q_id)
+	var message := "Found a %s! %d / %d" % [q.get("item"), count, total]
+	if count >= total:
+		message += "  - go tell %s!" % _name_of(book.giver(q_id))
+	hud.toast(message)
+	player.frozen = false
+	_busy = false
+	_refresh_markers()
+
+
+# --- Fix: build something back up ------------------------------------------------
+
+func _build_fix_sites() -> void:
+	for q_id in book.all_ids():
+		if book.type_of(q_id) != "fix":
+			continue
+		var site: Dictionary = book.quest(q_id).get("site", {})
+		var where := book.spot(q_id, site)
+		if where[0] != GameState.area:
+			continue
+		var fixed := GameState.is_picked("fixed:" + q_id) or GameState.quest_state(q_id) == "done"
+		var pos := _ground(where[1])
+		var thing := world.structure(str(site.get("build", "bridge")), pos, float(site.get("facing", 0)), fixed)
+		var marker := Label3D.new()
+		marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		marker.font_size = 110
+		marker.pixel_size = 0.004
+		marker.outline_size = 14
+		marker.modulate = Color(1, 0.85, 0.2)
+		marker.no_depth_test = true
+		marker.position = pos + Vector3(0, 2.0, 0)
+		add_child(marker)
+		fix_sites[q_id] = {"node": thing, "position": pos, "marker": marker}
+
+
+func _find_fix_site() -> String:
+	for q_id: String in fix_sites:
+		var p: Vector3 = fix_sites[q_id]["position"]
+		var close := Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length() < 3.0
+		if close and GameState.quest_state(q_id) == "active" and GameState.get_progress(q_id) >= book.count_of(q_id) \
+				and not GameState.is_picked("fixed:" + q_id):
+			return q_id
+	return ""
+
+
+func _fix(q_id: String) -> void:
+	_busy = true
+	player.frozen = true
+	hud.set_prompt("")
+	var site: Dictionary = fix_sites[q_id]
+	var pos: Vector3 = site["position"]
+	player.face(pos)
+	for i in 3:
+		_dirt_burst(pos + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
+		await get_tree().create_timer(0.3).timeout
+	(site["node"] as Node3D).queue_free()
+	var q := book.quest(q_id)
+	var build := str(q.get("site", {}).get("build", "bridge"))
+	site["node"] = world.structure(build, pos, float(q.get("site", {}).get("facing", 0)), true)
+	GameState.mark_picked("fixed:" + q_id)
+	hud.toast("You fixed the %s! Go tell %s." % [build, _name_of(book.giver(q_id))])
+	player.frozen = false
+	_busy = false
+	_refresh_markers()
 
 
 # --- Dialogue ---------------------------------------------------------------
@@ -245,7 +439,14 @@ func _show_current_line() -> void:
 
 
 func _name_of(id: String) -> String:
-	return str(infos.get(id, {}).get("name", id.capitalize()))
+	return str(book.infos.get(id, {}).get("name", id.capitalize()))
+
+
+func _hat_name(id: String) -> String:
+	for h in hats:
+		if h["id"] == id:
+			return str(h["name"])
+	return id.capitalize()
 
 
 ## The name of whoever you're playing as; write {player} in dialogue to use it.
@@ -294,21 +495,24 @@ func _wear(hat_id: String) -> void:
 
 
 func _open_shop() -> void:
+	# One-of-a-kind hats from quests only show up here once you own them.
+	_shop_list = hats.filter(func(h: Dictionary) -> bool:
+		return h.get("shop", true) or GameState.owned_hats.has(h["id"]))
 	_shop_open = true
 	player.frozen = true
-	_shop_index = maxi(0, hats.find_custom(func(h: Dictionary) -> bool: return h["id"] == GameState.equipped_hat))
+	_shop_index = maxi(0, _shop_list.find_custom(func(h: Dictionary) -> bool: return h["id"] == GameState.equipped_hat))
 	_show_shop_item()
 
 
 func _shop_input() -> void:
 	if Input.is_action_just_pressed("move_left"):
-		_shop_index = posmod(_shop_index - 1, hats.size())
+		_shop_index = posmod(_shop_index - 1, _shop_list.size())
 		_show_shop_item()
 	elif Input.is_action_just_pressed("move_right"):
-		_shop_index = posmod(_shop_index + 1, hats.size())
+		_shop_index = posmod(_shop_index + 1, _shop_list.size())
 		_show_shop_item()
 	elif Input.is_action_just_pressed("action"):
-		var hat := hats[_shop_index]
+		var hat := _shop_list[_shop_index]
 		var id: String = hat["id"]
 		var price := int(hat.get("price", 0))
 		if id == "" or GameState.owned_hats.has(id) or price == 0:
@@ -328,7 +532,7 @@ func _shop_input() -> void:
 
 
 func _show_shop_item() -> void:
-	var hat := hats[_shop_index]
+	var hat := _shop_list[_shop_index]
 	var id: String = hat["id"]
 	var owned := id == "" or GameState.owned_hats.has(id) or int(hat.get("price", 0)) == 0
 	var status := "Wearing it!" if id == GameState.equipped_hat else ("You own this one" if owned else "%d coins" % int(hat["price"]))
@@ -636,10 +840,16 @@ func _load_creatures() -> void:
 		var info := _read_json(folder + "/creature.json")
 		if info.is_empty():
 			info = {"name": id.capitalize(), "behavior": "wander", "wander_radius": 5}
-		infos[id] = info
-		if str(info.get("area", GameState.STARTER_AREA)) != GameState.area:
+		book.infos[id] = info
+	for id: String in book.infos:
+		var info: Dictionary = book.infos[id]
+		var folder := "res://creatures/" + id
+		var following := GameState.following == id
+		if book.area_of(id) != GameState.area and not following:
 			continue  # lives in another kingdom
-		var spawn: Array = info.get("spawn", [])
+		var spawn: Array = GameState.moved.get(id, {}).get("at", info.get("spawn", []))
+		if following:
+			spawn = [player.position.x + 1.0, player.position.z + 1.0]
 		if spawn.size() < 2:
 			# No spot picked yet: choose one from the name, so it's the same every time.
 			var rng := RandomNumberGenerator.new()
@@ -652,6 +862,8 @@ func _load_creatures() -> void:
 		c.setup(folder, id, info, home)
 		add_child(c)
 		creatures[id] = c
+		if following:
+			c.leader = player
 
 
 func _spawn_coins() -> void:

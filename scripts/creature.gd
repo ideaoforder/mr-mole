@@ -9,6 +9,8 @@ var id: String
 var info: Dictionary
 var model: BedrockModel
 var talking := false
+## Someone to follow (a found friend tagging along behind you), or null.
+var leader: Node3D
 var talk_target := Vector3.ZERO
 
 var _home := Vector3.ZERO
@@ -65,6 +67,14 @@ func setup(folder: String, creature_id: String, creature_info: Dictionary, home:
 	_pick_target()
 
 
+## Move house: new home, and wander around there from now on.
+func set_home(home: Vector3) -> void:
+	_home = home
+	_pick_target()
+	if _wander_radius <= 0.0:
+		_wander_radius = 1.5
+
+
 func set_marker(text: String) -> void:
 	_marker.text = text
 
@@ -87,6 +97,21 @@ func _physics_process(delta: float) -> void:
 		flat_to = talk_target - global_position
 		velocity.x = 0
 		velocity.z = 0
+	elif leader:
+		var to := leader.global_position - global_position
+		to.y = 0
+		if to.length() > 12.0:  # left behind (a tunnel, the airship): catch up
+			global_position = leader.global_position + Vector3(0.8, 0.5, 0.8)
+		elif to.length() > 1.6:
+			var d := to.normalized()
+			var hurry := maxf(_speed * 1.5, 3.8)
+			velocity.x = d.x * hurry
+			velocity.z = d.z * hurry
+			flat_to = d
+			moving = 1.0
+		else:
+			velocity.x = 0
+			velocity.z = 0
 	elif _wander_radius > 0.0:
 		_wait -= delta
 		var to := _target - global_position

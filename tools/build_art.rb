@@ -691,6 +691,59 @@ model "gigi_giraffe", "creatures/gigi_giraffe", "s" => "#a8642a" do
   end
 end
 
+# --- Quest friends ----------------------------------------------------------------
+
+model "mama_duck", "creatures/mama_duck", "o" => "#f0a030", "b" => "#7fb2e6" do
+  white = "#f7f7f2"
+  bone "body", [0, 3, 0] do
+    cube [-3, 1, -4], [6, 5, 8], white
+  end
+  bone "head", [0, 6, -3], parent: "body" do
+    cube [-2, 6, -5], [4, 4, 4], white, decals: { north: ["....", "k..k", "....", "...."] }
+  end
+  bone "bonnet", [0, 10, -3], parent: "head" do
+    cube [-2, 10, -5], [4, 1, 4], "#7fb2e6"
+    cube [-3, 9, -3], [6, 1, 1], "#7fb2e6"
+  end
+  bone "beak", [0, 7, -5], parent: "head" do
+    cube [-1, 7, -7], [2, 1, 2], "#f0a030"
+  end
+  bone "tail", [0, 4, 4], parent: "body" do
+    cube [-1, 4, 4], [2, 2, 2], white
+  end
+  bone "leftWing", [3, 5, 0], parent: "body" do
+    cube [3, 2, -2], [1, 3, 5], "#e6e6e0"
+  end
+  bone "rightWing", [-3, 5, 0], parent: "body" do
+    cube [-4, 2, -2], [1, 3, 5], "#e6e6e0"
+  end
+  bone "leftLeg", [1, 1, 0], parent: "body" do
+    cube [1, 0, -1], [1, 1, 2], "#f0a030"
+  end
+  bone "rightLeg", [-1, 1, 0], parent: "body" do
+    cube [-2, 0, -1], [1, 1, 2], "#f0a030"
+  end
+end
+
+model "dot_duckling", "creatures/dot_duckling" do
+  yellow = "#ffe14a"
+  bone "body", [0, 2, 0] do
+    cube [-2, 1, -2], [4, 3, 4], yellow
+  end
+  bone "head", [0, 4, -1], parent: "body" do
+    cube [-2, 4, -3], [4, 3, 3], yellow, decals: { north: ["....", "k..k", "...."] }
+  end
+  bone "beak", [0, 5, -3], parent: "head" do
+    cube [-1, 5, -4], [2, 1, 1], "#f0a030"
+  end
+  bone "leftLeg", [1, 1, 0], parent: "body" do
+    cube [0, 0, -1], [1, 1, 1], "#f0a030"
+  end
+  bone "rightLeg", [-1, 1, 0], parent: "body" do
+    cube [-1, 0, -1], [1, 1, 1], "#f0a030"
+  end
+end
+
 # --- Hats (built for an 8-wide head, sitting at y = 0) ---------------------
 
 model "miner_helmet", "hats/miner_helmet", "l" => "#fffbd0" do
@@ -742,6 +795,49 @@ model "crown", "hats/crown", "e" => "#3ad86a" do
   end
 end
 
+# One-of-a-kind hats: quest rewards, not sold in the shop ("shop": false in hat.json).
+
+model "pirate_hat", "hats/pirate_hat" do
+  skull = ["......", "..ww..", ".wkkw.", "..ww.."]
+  bone "hat", [0, 0, 0] do
+    cube [-5, 0, -4], [10, 1, 8], "#1a1a1a"
+    cube [-3, 1, -3], [6, 4, 6], "#222222", decals: { north: skull }
+    cube [-5, 1, -4], [1, 2, 8], "#1a1a1a"
+    cube [4, 1, -4], [1, 2, 8], "#1a1a1a"
+  end
+end
+
+model "flower_crown", "hats/flower_crown", "c" => "#ffd933" do
+  green = "#4caf50"
+  bone "hat", [0, 0, 0] do
+    cube [-4, 0, -4], [8, 1, 1], green
+    cube [-4, 0, 3], [8, 1, 1], green
+    cube [-4, 0, -3], [1, 1, 6], green
+    cube [3, 0, -3], [1, 1, 6], green
+    { [-3, -5] => "#ff80b3", [1, -5] => "#ffffff", [-5, -1] => "#b399ff", [3, 1] => "#ff80b3", [-1, 3] => "#ffd933", [-5, 2] => "#ffffff", [3, -3] => "#b399ff" }.each do |(x, z), col|
+      cube [x, 0, z], [2, 2, 2], col, faces: { up: col }, decals: { up: ["..", ".c"] }
+    end
+  end
+end
+
+model "hard_hat", "hats/hard_hat" do
+  orange = "#ff9a1f"
+  bone "hat", [0, 0, 0] do
+    cube [-4, 0, -4], [8, 2, 8], orange, decals: { north: ["..ww..ww", "........"] }
+    cube [-3, 2, -3], [6, 1, 6], orange
+    cube [-4, 0, -6], [8, 1, 2], orange
+    cube [-1, 2, -4], [2, 2, 8], "#ffb04a"
+  end
+end
+
+model "chef_hat", "hats/chef_hat" do
+  bone "hat", [0, 0, 0] do
+    cube [-3, 0, -3], [6, 2, 6], "#f4f4f4"
+    cube [-4, 2, -4], [8, 4, 8], "#ffffff"
+    cube [-3, 6, -3], [6, 1, 6], "#ffffff"
+  end
+end
+
 # --- Items ----------------------------------------------------------------------
 
 model "acorn", "items/acorn" do
@@ -787,6 +883,19 @@ end
 model "stripe", "items/stripe" do
   bone "stripe", [0, 0, 0] do
     cube [-1, 0, -1], [2, 8, 2], "#1a1a1a"
+  end
+end
+
+model "plank", "items/plank", "-" => "#8a5a30" do
+  bone "plank", [0, 0, 0] do
+    cube [-4, 0, -1], [8, 1, 2], "#a87442", decals: { up: ["..--....", "......--"] }
+  end
+end
+
+model "doubloon", "items/doubloon", "d" => "#c9951f" do
+  face = ["_dddd_", "dyyyyd", "dydddd", "dyyyyd", "ddddyd", "dyyyyd", "_dddd_"]
+  bone "doubloon", [0, 0, 0] do
+    cube [-3, 0, 0], [6, 7, 1], "#f5c542", decals: { north: face, south: face }
   end
 end
 

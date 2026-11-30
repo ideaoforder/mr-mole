@@ -356,6 +356,71 @@ func _dock_tower(pos: Vector3, height: float) -> void:
 	block(pos + Vector3(0.45, height + 2.4, 0), Vector3(0.8, 0.5, 0.05), Color(0.9, 0.3, 0.3), false)  # flag
 
 
+## Things quests can have you fix. Returns a node holding the whole thing, so
+## the broken version can be swapped for the fixed one. Add new kinds here.
+func structure(kind: String, pos: Vector3, facing: float, fixed: bool) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation_degrees.y = facing
+	add_child(root)
+	match kind:
+		"bridge":
+			_bridge(root, fixed)
+		"well":
+			_well(root, fixed)
+		_:
+			block(Vector3(0, 0.3, 0), Vector3(1, 0.6, 1), Color(0.6, 0.4, 0.25), true, root)
+	return root
+
+
+## A little wooden footbridge (runs along X), with ramps at both ends.
+func _bridge(root: Node3D, fixed: bool) -> void:
+	var wood := Color(0.6, 0.42, 0.25)
+	var length := 6.0
+	var rise := 0.5
+	for x in [-length / 2 - 0.4, length / 2 + 0.4]:
+		for z in [-0.75, 0.75]:
+			block(Vector3(x, 0.5, z), Vector3(0.2, 1.0, 0.2), wood.darkened(0.2), true, root)
+	if not fixed:
+		# Just the posts, and planks floating around where the bridge should be.
+		for p in [[-1.5, -0.3, 20.0], [0.8, 0.4, -35.0]]:
+			var plank := _box(Vector3(1.6, 0.08, 0.35), wood)
+			plank.position = Vector3(p[0], 0.1, p[1])
+			plank.rotation_degrees.y = p[2]
+			root.add_child(plank)
+		return
+	block(Vector3(0, rise, 0), Vector3(length, 0.15, 1.5), wood, true, root)
+	for i in 8:
+		block(Vector3(-length / 2 + 0.4 + i * (length - 0.8) / 7.0, rise + 0.08, 0), Vector3(0.08, 0.02, 1.5), wood.darkened(0.15), false, root)
+	for side in [-1.0, 1.0]:
+		block(Vector3(0, rise + 0.45, side * 0.72), Vector3(length, 0.08, 0.08), wood.darkened(0.1), false, root)
+		for i in 5:
+			block(Vector3(-length / 2 + i * length / 4.0, rise + 0.25, side * 0.72), Vector3(0.08, 0.4, 0.08), wood.darkened(0.1), false, root)
+		# Ramp down to the ground at each end.
+		var ramp_len := 1.6
+		var angle := atan2(rise, ramp_len)
+		var ramp := _box(Vector3(ramp_len / cos(angle), 0.15, 1.5), wood.lightened(0.05))
+		ramp.position = Vector3(side * (length / 2 + ramp_len / 2), rise / 2, 0)
+		ramp.rotation.z = -side * angle
+		root.add_child(ramp)
+		var ramp_body := _collider(ramp.position, Vector3(ramp_len / cos(angle), 0.15, 1.5), root)
+		ramp_body.rotation.z = -side * angle
+
+
+func _well(root: Node3D, fixed: bool) -> void:
+	var stone := Color(0.6, 0.6, 0.62)
+	for p in [[0, 0.95], [0, -0.95], [0.95, 0], [-0.95, 0]]:
+		var horizontal: bool = p[0] == 0
+		block(Vector3(p[0], 0.4, p[1]), Vector3(2.0 if horizontal else 0.3, 0.8, 0.3 if horizontal else 2.0), stone, true, root)
+	block(Vector3(0, 0.05, 0), Vector3(1.6, 0.1, 1.6), Color(0.2, 0.35, 0.6), false, root)
+	if fixed:
+		for x in [-0.95, 0.95]:
+			block(Vector3(x, 1.4, 0), Vector3(0.15, 1.3, 0.15), Color(0.5, 0.35, 0.2), false, root)
+		block(Vector3(0, 2.15, 0), Vector3(2.4, 0.15, 1.4), Color(0.75, 0.3, 0.25), false, root)
+		block(Vector3(0, 1.6, 0), Vector3(1.8, 0.1, 0.1), Color(0.5, 0.35, 0.2), false, root)
+		block(Vector3(0, 1.0, 0), Vector3(0.35, 0.35, 0.35), Color(0.55, 0.4, 0.25), false, root)  # bucket
+
+
 func _snowman(pos: Vector3) -> void:
 	var snow := Color(0.97, 0.98, 1.0)
 	block(pos + Vector3(0, 0.4, 0), Vector3(0.9, 0.8, 0.9), snow, true)
@@ -410,12 +475,12 @@ func _particles(amount: int, lifetime: float, extents: Vector3, height: float, c
 
 # --- Building blocks -----------------------------------------------------------
 
-func block(center: Vector3, size: Vector3, color: Color, solid: bool) -> void:
+func block(center: Vector3, size: Vector3, color: Color, solid: bool, parent: Node3D = null) -> void:
 	var mi := _box(size, color)
 	mi.position = center
-	add_child(mi)
+	(parent if parent else self).add_child(mi)
 	if solid:
-		_collider(center, size)
+		_collider(center, size, parent)
 
 
 func _box(size: Vector3, color: Color) -> MeshInstance3D:
@@ -427,7 +492,7 @@ func _box(size: Vector3, color: Color) -> MeshInstance3D:
 	return mi
 
 
-func _collider(center: Vector3, size: Vector3) -> StaticBody3D:
+func _collider(center: Vector3, size: Vector3, parent: Node3D = null) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -435,7 +500,7 @@ func _collider(center: Vector3, size: Vector3) -> StaticBody3D:
 	shape.shape = box
 	body.add_child(shape)
 	body.position = center
-	add_child(body)
+	(parent if parent else self).add_child(body)
 	return body
 
 

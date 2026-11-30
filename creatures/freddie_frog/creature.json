@@ -3,19 +3,71 @@
   "spawn": [10, 9],
   "height": 0.05,
   "facing": 48,
-  "says": ["Ribbit! Nice hat."],
-  "quest": {
-    "type": "collect",
-    "item": "mushroom",
-    "count": 4,
-    "spots": [[-15, -12], [-3, 14], [16, 15], [-17, 0]],
-    "reward": 6,
-    "intro": [
-      "Ribbit! I'm making mushroom soup, but I can't hop very far from my pond.",
-      "Could you find 4 red mushrooms? They grow all over the meadow."
-    ],
-    "waiting": ["Still need mushrooms for my soup! Look near the edges of the meadow."],
-    "done": ["Mushrooms! My soup is saved! Ribbit! Here's 6 coins."],
-    "after": ["Mmm, mushroom soup. Want a sip? No? More for me! Ribbit!"]
-  }
+  "says": [
+    "Ribbit! Nice hat."
+  ],
+  "quests": [
+    {
+      "type": "collect",
+      "item": "mushroom",
+      "count": 4,
+      "spots": [
+        [-15, -12],
+        [-3, 14],
+        [16, 15],
+        [-17, 0]
+      ],
+      "reward": 6,
+      "intro": [
+        "Ribbit! I'm making mushroom soup, but I can't hop very far from my pond.",
+        "Could you find 4 red mushrooms? They grow all over the meadow."
+      ],
+      "waiting": [
+        "Still need mushrooms for my soup! Look near the edges of the meadow."
+      ],
+      "done": [
+        "Mushrooms! My soup is saved! Ribbit! Here's 6 coins."
+      ],
+      "after": [
+        "Mmm, mushroom soup. Want a sip? No? More for me! Ribbit!"
+      ]
+    },
+    {
+      "type": "fix",
+      "item": "plank",
+      "count": 3,
+      "spots": [
+        [-2, 15],
+        {
+          "area": "forest",
+          "at": [7, -1]
+        },
+        {
+          "area": "ocean",
+          "at": [-4, 3]
+        }
+      ],
+      "site": {
+        "at": [10, 7.2],
+        "build": "bridge"
+      },
+      "reward": 6,
+      "reward_hat": "hard_hat",
+      "intro": [
+        "Ribbit! {player}, a storm broke the little bridge over my pond.",
+        "The planks floated away! One's in the meadow, but I think the others went through the tunnels...",
+        "Find 3 planks, then fix the bridge for me?"
+      ],
+      "waiting": [
+        "The planks could be anywhere! Try the Forest... and maybe even the Ocean?"
+      ],
+      "done": [
+        "You fixed my bridge! Now everyone can cross the pond!",
+        "Here's 6 coins, and a hard hat. You're a real builder, {player}!"
+      ],
+      "after": [
+        "I like to sit under the bridge. It's shady. Ribbit."
+      ]
+    }
+  ]
 }

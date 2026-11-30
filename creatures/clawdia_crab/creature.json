@@ -6,30 +6,59 @@
   "says": [
     "Pinch pinch! Welcome to the bottom of the sea."
   ],
-  "quest": {
-    "type": "collect",
-    "item": "pearl",
-    "count": 3,
-    "spots": [
-      [-15, -15],
-      [14, -15],
-      [-12, 8]
-    ],
-    "reward": 7,
-    "intro": [
-      "Ahoy there, {player}! Nice bubble!",
-      "A big wave knocked my pearl collection all over the sea floor.",
-      "Find my 3 pearls and I'll pay you in coins!"
-    ],
-    "waiting": [
-      "My pearls are somewhere out by the kelp."
-    ],
-    "done": [
-      "My pearls! Shiny as the day I found them!",
-      "Here's 7 coins, {player}. Pinch pinch!"
-    ],
-    "after": [
-      "Have you been inside the old shipwreck? Spooky!"
-    ]
-  }
+  "quests": [
+    {
+      "type": "collect",
+      "item": "pearl",
+      "count": 3,
+      "spots": [
+        [-15, -15],
+        [14, -15],
+        [-12, 8]
+      ],
+      "reward": 7,
+      "intro": [
+        "Ahoy there, {player}! Nice bubble!",
+        "A big wave knocked my pearl collection all over the sea floor.",
+        "Find my 3 pearls and I'll pay you in coins!"
+      ],
+      "waiting": [
+        "My pearls are somewhere out by the kelp."
+      ],
+      "done": [
+        "My pearls! Shiny as the day I found them!",
+        "Here's 7 coins, {player}. Pinch pinch!"
+      ],
+      "after": [
+        "Have you been inside the old shipwreck? Spooky!"
+      ]
+    },
+    {
+      "type": "dig",
+      "item": "doubloon",
+      "count": 3,
+      "spots": [
+        [-6, -13],
+        [13, -5],
+        [-10, 10]
+      ],
+      "reward": 8,
+      "reward_hat": "pirate_hat",
+      "intro": [
+        "Psst, {player}. I've got a secret.",
+        "Long ago, I buried 3 gold doubloons on the sea floor. Then I forgot where!",
+        "Look for X marks in the sand and dig them up. You're good at digging, right?"
+      ],
+      "waiting": [
+        "X marks the spot! Look all over the sea floor."
+      ],
+      "done": [
+        "My treasure! Arr, I mean... pinch!",
+        "Here's 8 coins, and my very own pirate hat. You've earned it, matey!"
+      ],
+      "after": [
+        "Every crab needs a pirate friend. Pinch pinch!"
+      ]
+    }
+  ]
 }
